@@ -1,0 +1,6 @@
+{
+  "name": "Scholar OS",
+  "description": "Your university life, organized. Offline-first academic productivity OS combining task management, attendance intelligence, syllabus tracking, exam prep, focus timer, and GPA analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

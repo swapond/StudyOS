@@ -1,0 +1,255 @@
+{
+  "entities": {
+    "CloudUserProfile": {
+      "title": "CloudUserProfile",
+      "description": "Authenticated student cloud sync workspace profile.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "Student display name." },
+        "deviceName": { "type": "string", "description": "Name of last device that synced." },
+        "autoSyncEnabled": { "type": "boolean", "description": "Whether automatic cloud sync is enabled." },
+        "syncedRecordCount": { "type": "integer", "description": "Total synced records in last push." },
+        "schemaVersion": { "type": "integer", "description": "Workspace schema version (1)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "displayName", "autoSyncEnabled", "syncedRecordCount", "schemaVersion", "createdAt", "updatedAt"]
+    },
+    "CloudSemester": {
+      "title": "CloudSemester",
+      "description": "Academic semester or term record.",
+      "type": "object",
+      "properties": {
+        "localId": { "type": "integer" },
+        "name": { "type": "string" },
+        "startDateEpochDay": { "type": "integer" },
+        "endDateEpochDay": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["localId", "name", "startDateEpochDay", "endDateEpochDay", "active", "createdAt", "updatedAt"]
+    },
+    "CloudCourse": {
+      "title": "CloudCourse",
+      "description": "Enrolled university course.",
+      "type": "object",
+      "properties": {
+        "localId": { "type": "integer" },
+        "semesterId": { "type": "integer" },
+        "code": { "type": "string" },
+        "name": { "type": "string" },
+        "instructor": { "type": "string" },
+        "room": { "type": "string" },
+        "credits": { "type": "number" },
+        "colorKey": { "type": "string" },
+        "attendanceTargetPercent": { "type": "integer" },
+        "targetGradePoint": { "type": "number" },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["localId", "semesterId", "code", "name", "instructor", "room", "credits", "colorKey", "attendanceTargetPercent", "targetGradePoint", "archived", "createdAt", "updatedAt"]
+    },
+    "CloudClassSlot": {
+      "title": "CloudClassSlot",
+      "description": "Weekly recurring timetable slot for a course.",
+      "type": "object",
+      "properties": {
+        "localId": { "type": "integer" },
+        "courseId": { "type": "integer" },
+        "dayOfWeek": { "type": "integer" },
+        "startMinuteOfDay": { "type": "integer" },
+        "endMinuteOfDay": { "type": "integer" },
+        "sessionType": { "type": "string", "enum": ["LECTURE", "LAB", "TUTORIAL", "SEMINAR"] },
+        "locationOverride": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["localId", "courseId", "dayOfWeek", "startMinuteOfDay", "endMinuteOfDay", "sessionType", "locationOverride", "createdAt", "updatedAt"]
+    },
+    "CloudAttendanceRecord": {
+      "title": "CloudAttendanceRecord",
+      "description": "Logged class session attendance.",
+      "type": "object",
+      "properties": {
+        "localId": { "type": "integer" },
+        "courseId": { "type": "integer" },
+        "dateEpochDay": { "type": "integer" },
+        "slotId": { "type": "integer" },
+        "status": { "type": "string", "enum": ["PRESENT", "ABSENT", "CANCELLED", "EXCUSED"] },
+        "note": { "type": "string" },
+        "updatedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["localId", "courseId", "dateEpochDay", "status", "note", "updatedAtMillis", "createdAt", "updatedAt"]
+    },
+    "CloudTask": {
+      "title": "CloudTask",
+      "description": "Academic task or assignment.",
+      "type": "object",
+      "properties": {
+        "localId": { "type": "integer" },
+        "title": { "type": "string" },
+        "notes": { "type": "string" },
+        "courseId": { "type": "integer" },
+        "examId": { "type": "integer" },
+        "syllabusTopicId": { "type": "integer" },
+        "dueDateEpochDay": { "type": "integer" },
+        "dueMinuteOfDay": { "type": "integer" },
+        "priority": { "type": "string", "enum": ["HIGH", "MEDIUM", "LOW", "NONE"] },
+        "status": { "type": "string", "enum": ["TODO", "IN_PROGRESS", "DONE"] },
+        "important": { "type": "boolean" },
+        "urgent": { "type": "boolean" },
+        "taskType": { "type": "string", "enum": ["GENERAL", "ASSIGNMENT", "LAB", "READING", "EXAM_REVISION", "LECTURE_PREP"] },
+        "reminderMinutesBefore": { "type": "integer" },
+        "recurrence": { "type": "string", "enum": ["NONE", "DAILY", "WEEKLY", "BIWEEKLY"] },
+        "estimatedMinutes": { "type": "integer" },
+        "completedAtMillis": { "type": "integer" },
+        "createdAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["localId", "title", "notes", "priority", "status", "important", "urgent", "taskType", "recurrence", "estimatedMinutes", "createdAtMillis", "createdAt", "updatedAt"]
+    },
+    "CloudSubtask": {
+      "title": "CloudSubtask",
+      "description": "Subtask checklist item.",
+      "type": "object",
+      "properties": {
+        "localId": { "type": "integer" },
+        "taskId": { "type": "integer" },
+        "title": { "type": "string" },
+        "completed": { "type": "boolean" },
+        "sortOrder": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["localId", "taskId", "title", "completed", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "CloudSyllabusTopic": {
+      "title": "CloudSyllabusTopic",
+      "description": "Course syllabus unit topic and mastery level.",
+      "type": "object",
+      "properties": {
+        "localId": { "type": "integer" },
+        "courseId": { "type": "integer" },
+        "moduleName": { "type": "string" },
+        "title": { "type": "string" },
+        "sortOrder": { "type": "integer" },
+        "completed": { "type": "boolean" },
+        "masteryLevel": { "type": "string", "enum": ["NOT_STARTED", "NEEDS_REVIEW", "FAMILIAR", "MASTERED"] },
+        "estimatedMinutes": { "type": "integer" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["localId", "courseId", "moduleName", "title", "sortOrder", "completed", "masteryLevel", "estimatedMinutes", "notes", "createdAt", "updatedAt"]
+    },
+    "CloudExam": {
+      "title": "CloudExam",
+      "description": "Scheduled course exam or quiz.",
+      "type": "object",
+      "properties": {
+        "localId": { "type": "integer" },
+        "courseId": { "type": "integer" },
+        "title": { "type": "string" },
+        "examType": { "type": "string", "enum": ["MIDTERM", "FINAL", "QUIZ", "PRACTICAL", "VIVA"] },
+        "dateEpochDay": { "type": "integer" },
+        "startMinuteOfDay": { "type": "integer" },
+        "durationMinutes": { "type": "integer" },
+        "location": { "type": "string" },
+        "weightPercent": { "type": "number" },
+        "maxScore": { "type": "number" },
+        "earnedScore": { "type": "number" },
+        "syllabusScope": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["localId", "courseId", "title", "examType", "dateEpochDay", "startMinuteOfDay", "durationMinutes", "location", "weightPercent", "maxScore", "syllabusScope", "createdAt", "updatedAt"]
+    },
+    "CloudAssessment": {
+      "title": "CloudAssessment",
+      "description": "Course assessment item used in grade calculation.",
+      "type": "object",
+      "properties": {
+        "localId": { "type": "integer" },
+        "courseId": { "type": "integer" },
+        "title": { "type": "string" },
+        "category": { "type": "string", "enum": ["ASSIGNMENT", "QUIZ", "MIDTERM", "FINAL", "LAB", "PROJECT"] },
+        "weightPercent": { "type": "number" },
+        "maxScore": { "type": "number" },
+        "earnedScore": { "type": "number" },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["localId", "courseId", "title", "category", "weightPercent", "maxScore", "completed", "createdAt", "updatedAt"]
+    },
+    "CloudFocusSession": {
+      "title": "CloudFocusSession",
+      "description": "Logged study focus timer session.",
+      "type": "object",
+      "properties": {
+        "localId": { "type": "integer" },
+        "courseId": { "type": "integer" },
+        "taskId": { "type": "integer" },
+        "durationMinutes": { "type": "integer" },
+        "mode": { "type": "string", "enum": ["POMODORO", "DEEP_WORK", "CUSTOM"] },
+        "startedAtMillis": { "type": "integer" },
+        "completedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["localId", "durationMinutes", "mode", "startedAtMillis", "completedAtMillis", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/CloudUserProfile" },
+      "description": "Per-user cloud workspace profile and sync metadata."
+    },
+    "/users/{userId}/semesters/{semesterId}": {
+      "schema": { "$ref": "#/entities/CloudSemester" },
+      "description": "User's academic semesters."
+    },
+    "/users/{userId}/courses/{courseId}": {
+      "schema": { "$ref": "#/entities/CloudCourse" },
+      "description": "User's enrolled courses."
+    },
+    "/users/{userId}/class_slots/{slotId}": {
+      "schema": { "$ref": "#/entities/CloudClassSlot" },
+      "description": "User's recurring timetable class slots."
+    },
+    "/users/{userId}/attendance_records/{recordId}": {
+      "schema": { "$ref": "#/entities/CloudAttendanceRecord" },
+      "description": "User's logged attendance records."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/CloudTask" },
+      "description": "User's academic tasks."
+    },
+    "/users/{userId}/subtasks/{subtaskId}": {
+      "schema": { "$ref": "#/entities/CloudSubtask" },
+      "description": "User's task subtasks."
+    },
+    "/users/{userId}/syllabus_topics/{topicId}": {
+      "schema": { "$ref": "#/entities/CloudSyllabusTopic" },
+      "description": "User's course syllabus topics."
+    },
+    "/users/{userId}/exams/{examId}": {
+      "schema": { "$ref": "#/entities/CloudExam" },
+      "description": "User's scheduled exams and quizzes."
+    },
+    "/users/{userId}/assessments/{assessmentId}": {
+      "schema": { "$ref": "#/entities/CloudAssessment" },
+      "description": "User's course grade assessments."
+    },
+    "/users/{userId}/focus_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/CloudFocusSession" },
+      "description": "User's study focus sessions."
+    }
+  }
+}
