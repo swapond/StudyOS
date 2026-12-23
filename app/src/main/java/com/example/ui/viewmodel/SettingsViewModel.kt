@@ -10,6 +10,7 @@ import com.example.data.preferences.UserPreferences
 import com.example.data.preferences.UserPreferencesRepository
 import com.example.data.repository.ScholarRepository
 import com.example.notifications.DailyDigestWorker
+import com.example.notifications.ReminderScheduler
 import com.example.ui.theme.AccentPreset
 import com.example.ui.theme.DisplayDensity
 import com.example.ui.theme.ThemeMode
@@ -35,6 +36,7 @@ data class SettingsUiState(
 class SettingsViewModel @Inject constructor(
     private val prefsRepo: UserPreferencesRepository,
     private val repository: ScholarRepository,
+    private val reminderScheduler: ReminderScheduler,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
@@ -83,6 +85,29 @@ class SettingsViewModel @Inject constructor(
 
     fun setRemindersEnabled(enabled: Boolean) = viewModelScope.launch {
         prefsRepo.setRemindersEnabled(enabled)
+        reminderScheduler.rescheduleAll()
+    }
+
+    fun setClassRemindersEnabled(enabled: Boolean) = viewModelScope.launch {
+        prefsRepo.setClassRemindersEnabled(enabled)
+        reminderScheduler.rescheduleAll()
+    }
+
+    fun setAttendanceRemindersEnabled(enabled: Boolean) = viewModelScope.launch {
+        prefsRepo.setAttendanceRemindersEnabled(enabled)
+        reminderScheduler.rescheduleAll()
+    }
+
+    fun setCriticalAttendanceAlertsEnabled(enabled: Boolean) = viewModelScope.launch {
+        prefsRepo.setCriticalAttendanceAlertsEnabled(enabled)
+    }
+
+    fun setFocusAlertsEnabled(enabled: Boolean) = viewModelScope.launch {
+        prefsRepo.setFocusAlertsEnabled(enabled)
+    }
+
+    fun setQuietHours(enabled: Boolean, startMinutes: Int, endMinutes: Int) = viewModelScope.launch {
+        prefsRepo.setQuietHours(enabled, startMinutes, endMinutes)
     }
 
     fun setDailyDigestEnabled(enabled: Boolean, hour: Int, minute: Int) = viewModelScope.launch {
@@ -93,11 +118,16 @@ class SettingsViewModel @Inject constructor(
 
     fun loadSampleSemester() = viewModelScope.launch {
         repository.loadSampleSemester()
+        reminderScheduler.rescheduleAll()
+        if (result.isSuccess) {
+            reminderScheduler.rescheduleAll()
+        }
         ScholarWidgetUpdater.requestUpdate(appContext)
         statusMessage.value = "Loaded realistic sample semester."
     }
 
     fun clearAllData() = viewModelScope.launch {
+        reminderScheduler.cancelAllFromSnapshot()
         repository.clearAllData()
         ScholarWidgetUpdater.requestUpdate(appContext)
         statusMessage.value = "All local academic data cleared."

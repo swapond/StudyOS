@@ -66,6 +66,8 @@ fun ExamsScreen(
     onDeleteExam: (Long) -> Unit,
     onPreviewStudyPlan: (ExamCardModel) -> List<TaskEntity>,
     onCommitStudyPlan: (List<TaskEntity>) -> Unit,
+    initialExamId: Long? = null,
+    onInitialExamConsumed: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val semantic = LocalScholarColors.current
@@ -78,6 +80,22 @@ fun ExamsScreen(
     var selectedExamModel by remember { mutableStateOf<Pair<ExamCardModel, Boolean>?>(null) }
     var studyPlanPreview by remember { mutableStateOf<Pair<ExamCardModel, List<TaskEntity>>?>(null) }
     var showCompleted by remember { mutableStateOf(false) }
+
+    androidx.compose.runtime.LaunchedEffect(initialExamId, state.upcomingExams, state.pastExams) {
+        val targetId = initialExamId ?: return@LaunchedEffect
+        val upcomingMatch = state.upcomingExams.firstOrNull { it.exam.id == targetId }
+        val pastMatch = state.pastExams.firstOrNull { it.exam.id == targetId }
+        when {
+            upcomingMatch != null -> {
+                selectedExamModel = upcomingMatch to false
+                onInitialExamConsumed()
+            }
+            pastMatch != null -> {
+                selectedExamModel = pastMatch to true
+                onInitialExamConsumed()
+            }
+        }
+    }
 
     // Keep detail sheet reactive when DB state changes
     val activeDetail = selectedExamModel?.let { (initial, isPast) ->

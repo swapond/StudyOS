@@ -30,6 +30,7 @@ import com.example.domain.CriticalAlertEvaluator
 import com.example.domain.GradeCalculator
 import com.example.domain.deduplicateExactClassSlots
 import com.example.domain.findNextClassLabel
+import com.example.notifications.ReminderScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -89,6 +90,7 @@ data class CourseDetailUiState(
 class CoursesViewModel @Inject constructor(
     private val repository: ScholarRepository,
     private val prefsRepo: UserPreferencesRepository,
+    private val reminderScheduler: ReminderScheduler,
 ) : ViewModel() {
 
     val uiState: StateFlow<CoursesUiState> = combine(
@@ -324,11 +326,15 @@ class CoursesViewModel @Inject constructor(
                 attendanceTargetPercent = targetPct,
             )
             repository.saveCourseWithSlots(entity, slots)
+            reminderScheduler.rescheduleAll()
         }
     }
 
     fun deleteCourse(courseId: Long) {
-        viewModelScope.launch { repository.deleteCourse(courseId) }
+        viewModelScope.launch {
+            repository.deleteCourse(courseId)
+            reminderScheduler.rescheduleAll()
+        }
     }
 
     fun logAttendance(
@@ -340,12 +346,14 @@ class CoursesViewModel @Inject constructor(
     ) {
         viewModelScope.launch {
             repository.logAttendance(courseId, dateEpochDay, slotId, status, note)
+            reminderScheduler.maybeNotifyCriticalAttendance(courseId)
         }
     }
 
     fun updateAttendanceRecord(record: AttendanceRecordEntity) {
         viewModelScope.launch {
             repository.restoreAttendanceRecord(record)
+            reminderScheduler.maybeNotifyCriticalAttendance(record.courseId)
         }
     }
 
@@ -365,17 +373,21 @@ class CoursesViewModel @Inject constructor(
                     overwriteExisting = overwriteExisting,
                 )
             }
+            reminderScheduler.maybeNotifyCriticalAttendance(courseId)
         }
     }
 
     fun restoreAttendanceRecord(record: AttendanceRecordEntity) {
         viewModelScope.launch {
             repository.restoreAttendanceRecord(record)
+            reminderScheduler.maybeNotifyCriticalAttendance(record.courseId)
         }
     }
 
     fun deleteAttendance(recordId: Long) {
-        viewModelScope.launch { repository.deleteAttendance(recordId) }
+        viewModelScope.launch {
+            repository.deleteAttendance(recordId)
+        }
     }
 
     fun addSyllabusTopic(

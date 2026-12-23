@@ -152,6 +152,8 @@ private data class PrimaryTabItem(
 @Composable
 fun ScholarAppShell(
     openQuickAddInitially: Boolean = false,
+    pendingNotificationTarget: com.example.notifications.NotificationTarget? = null,
+    onNotificationTargetConsumed: () -> Unit = {},
     taskViewModel: TaskViewModel = hiltViewModel(),
     focusViewModel: FocusViewModel = hiltViewModel(),
 ) {
@@ -283,6 +285,7 @@ fun ScholarAppShell(
     var showQuickAdd by remember { mutableStateOf(openQuickAddInitially) }
     var quickAddCourseId by remember { mutableStateOf<Long?>(null) }
     var editingTaskItem by remember { mutableStateOf<TaskWithSubtasks?>(null) }
+    var pendingExamDetailId by remember { mutableStateOf<Long?>(null) }
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDest = backStackEntry?.destination
@@ -337,6 +340,41 @@ fun ScholarAppShell(
             }
             launchSingleTop = true
             restoreState = true
+        }
+    }
+
+    LaunchedEffect(pendingNotificationTarget, taskState.isLoading, taskState.allTasks) {
+        val target = pendingNotificationTarget ?: return@LaunchedEffect
+        when (target) {
+            com.example.notifications.NotificationTarget.Today -> {
+                navigateTopLevel(ScholarRoute.Today)
+                onNotificationTargetConsumed()
+            }
+            com.example.notifications.NotificationTarget.Focus -> {
+                navigateTopLevel(ScholarRoute.Focus())
+                onNotificationTargetConsumed()
+            }
+            is com.example.notifications.NotificationTarget.Course -> {
+                navController.navigate(ScholarRoute.CourseDetail(target.courseId)) {
+                    launchSingleTop = true
+                }
+                onNotificationTargetConsumed()
+            }
+            is com.example.notifications.NotificationTarget.Exam -> {
+                pendingExamDetailId = target.examId
+                navigateTopLevel(ScholarRoute.Exams)
+                onNotificationTargetConsumed()
+            }
+            is com.example.notifications.NotificationTarget.Task -> {
+                if (taskState.isLoading) return@LaunchedEffect
+                val matched = taskState.allTasks.firstOrNull { it.task.id == target.taskId }
+                if (matched != null) {
+                    editingTaskItem = matched
+                } else {
+                    navigateTopLevel(ScholarRoute.Today)
+                }
+                onNotificationTargetConsumed()
+            }
         }
     }
 
@@ -915,6 +953,8 @@ fun ScholarAppShell(
                                     onDeleteExam = examsVm::deleteExam,
                                     onPreviewStudyPlan = examsVm::previewStudyPlan,
                                     onCommitStudyPlan = examsVm::commitStudyPlan,
+                                    initialExamId = pendingExamDetailId,
+                                    onInitialExamConsumed = { pendingExamDetailId = null },
                                 )
                             }
 
@@ -947,6 +987,11 @@ fun ScholarAppShell(
                                     onSetAttendanceMinimum = settingsVm::setAttendanceMinimum,
                                     onSetFocusDurations = settingsVm::setFocusDurations,
                                     onSetRemindersEnabled = settingsVm::setRemindersEnabled,
+                                    onSetClassRemindersEnabled = settingsVm::setClassRemindersEnabled,
+                                    onSetAttendanceRemindersEnabled = settingsVm::setAttendanceRemindersEnabled,
+                                    onSetCriticalAttendanceAlertsEnabled = settingsVm::setCriticalAttendanceAlertsEnabled,
+                                    onSetFocusAlertsEnabled = settingsVm::setFocusAlertsEnabled,
+                                    onSetQuietHours = settingsVm::setQuietHours,
                                     onSetDailyDigest = settingsVm::setDailyDigestEnabled,
                                     onClearAllData = settingsVm::clearAllData,
                                     onExportBackup = settingsVm::exportBackupToUri,

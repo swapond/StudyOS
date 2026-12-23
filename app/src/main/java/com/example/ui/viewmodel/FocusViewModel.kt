@@ -14,6 +14,9 @@ import com.example.data.preferences.UserPreferencesRepository
 import com.example.data.repository.ScholarRepository
 import com.example.domain.FocusHistoryGroup
 import com.example.domain.groupFocusSessionsByDate
+import com.example.notifications.NotificationPolicy
+import com.example.notifications.NotificationTarget
+import com.example.notifications.ReminderScheduler
 import com.example.notifications.ScholarNotificationHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -31,6 +34,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -95,6 +99,7 @@ data class FocusUiState(
 class FocusViewModel @Inject constructor(
     private val repository: ScholarRepository,
     private val prefsRepo: UserPreferencesRepository,
+    private val reminderScheduler: ReminderScheduler,
     private val savedStateHandle: SavedStateHandle,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
@@ -262,6 +267,7 @@ class FocusViewModel @Inject constructor(
         val remainingMs = meta.targetEndEpochMillis - System.currentTimeMillis()
         if (remainingMs <= 0L) {
             tickerJob?.cancel()
+        reminderScheduler.cancelAllFocusAlarms()
             onTimerFinished()
         } else {
             val remainingSec = ceil(remainingMs / 1000.0).toInt().coerceIn(1, meta.totalSeconds)
@@ -296,6 +302,7 @@ class FocusViewModel @Inject constructor(
 
     fun selectMode(mode: FocusMode, durationMinutes: Int, isCustomDuration: Boolean = false) {
         tickerJob?.cancel()
+        reminderScheduler.cancelAllFocusAlarms()
         val safeMinutes = durationMinutes.coerceIn(1, 180)
         val totalSec = safeMinutes * 60
         val current = metaState.value
@@ -330,6 +337,7 @@ class FocusViewModel @Inject constructor(
 
         if (meta.isRunning) {
             tickerJob?.cancel()
+            reminderScheduler.cancelAllFocusAlarms()
             val remainingMs = (meta.targetEndEpochMillis - now).coerceAtLeast(0L)
             val remainingSec = ceil(remainingMs / 1000.0).toInt().coerceIn(0, meta.totalSeconds)
             if (remainingSec == 0) {
@@ -358,6 +366,15 @@ class FocusViewModel @Inject constructor(
                 lastCompletedMessage = null,
             )
             applyState(next, startingRemaining)
+            reminderScheduler.scheduleFocusCompletion(
+                targetEndMillis = targetEndMillis,
+                isBreakPhase = next.isBreakPhase,
+                durationMinutes = (next.totalSeconds / 60).coerceAtLeast(1),
+                startedAtMillis = startedMillis,
+                courseId = next.selectedCourseId,
+                taskId = next.selectedTaskId,
+                topicId = next.selectedTopicId,
+            )
             startTickerLoop()
         }
     }
@@ -386,6 +403,7 @@ class FocusViewModel @Inject constructor(
 
     fun resetTimer() {
         tickerJob?.cancel()
+        reminderScheduler.cancelAllFocusAlarms()
         val meta = metaState.value
         val next = meta.copy(
             isRunning = false,
@@ -400,24 +418,36 @@ class FocusViewModel @Inject constructor(
 
     fun startBreakPhase() {
         tickerJob?.cancel()
+        reminderScheduler.cancelAllFocusAlarms()
         val breakSec = uiState.value.breakMinutes.coerceIn(1, 60) * 60
         val now = System.currentTimeMillis()
+        val targetEndMillis = now + breakSec * 1_000L
         val next = metaState.value.copy(
             totalSeconds = breakSec,
             isRunning = true,
             isBreakPhase = true,
             isCompleted = false,
             sessionStartedMillis = now,
-            targetEndEpochMillis = now + breakSec * 1_000L,
+            targetEndEpochMillis = targetEndMillis,
             hasLoggedCurrentSession = false,
             lastCompletedMessage = null,
         )
         applyState(next, breakSec)
+        reminderScheduler.scheduleFocusCompletion(
+            targetEndMillis = targetEndMillis,
+            isBreakPhase = true,
+            durationMinutes = (breakSec / 60).coerceAtLeast(1),
+            startedAtMillis = now,
+            courseId = null,
+            taskId = null,
+            topicId = null,
+        )
         startTickerLoop()
     }
 
     fun skipBreakToFocus() {
         tickerJob?.cancel()
+        reminderScheduler.cancelAllFocusAlarms()
         val current = metaState.value
         val focusMinutes = when (current.mode) {
             FocusMode.POMODORO -> uiState.value.pomodoroMinutes
@@ -498,14 +528,26 @@ class FocusViewModel @Inject constructor(
             System.currentTimeMillis() - meta.totalSeconds * 1_000L
         }
 
+        val targetEnd = meta.targetEndEpochMillis
+        reminderScheduler.cancelAllFocusAlarms()
+
         if (meta.isBreakPhase) {
-            ScholarNotificationHelper.showNotification(
-                context = appContext,
-                channelId = ScholarNotificationHelper.CHANNEL_FOCUS,
-                notificationId = 7002,
-                title = "Break complete",
-                body = "Ready to start your next focus session in Scholar OS.",
-            )
+            val eventKey = "focus_${NotificationPolicy.NOTIF_ID_BREAK_COMPLETE}_$targetEnd"
+            viewModelScope.launch {
+                val prefs = prefsRepo.preferencesFlow.first()
+                if (prefs.focusAlertsEnabled && reminderScheduler.shouldDeliverOnce(eventKey)) {
+                    ScholarNotificationHelper.showNotification(
+                        context = appContext,
+                        channelId = ScholarNotificationHelper.CHANNEL_FOCUS,
+                        notificationId = NotificationPolicy.NOTIF_ID_BREAK_COMPLETE,
+                        title = "Break complete",
+                        body = "Ready for your next block",
+                        target = NotificationTarget.Focus,
+                        priority = androidx.core.app.NotificationCompat.PRIORITY_HIGH,
+                        category = androidx.core.app.NotificationCompat.CATEGORY_ALARM,
+                    )
+                }
+            }
             applyState(
                 meta.copy(
                     isRunning = false,
@@ -531,24 +573,34 @@ class FocusViewModel @Inject constructor(
         )
         applyState(completedMeta, 0)
 
+        val eventKey = "focus_${NotificationPolicy.NOTIF_ID_FOCUS_COMPLETE}_$targetEnd"
         viewModelScope.launch {
             try {
-                repository.logFocusSession(
-                    courseId = meta.selectedCourseId,
-                    taskId = meta.selectedTaskId,
-                    durationMinutes = loggedMinutes,
-                    mode = meta.mode,
-                    startedAtMillis = startedAt,
-                    completedAtMillis = System.currentTimeMillis(),
-                    syllabusTopicId = meta.selectedTopicId,
-                )
-                ScholarNotificationHelper.showNotification(
-                    context = appContext,
-                    channelId = ScholarNotificationHelper.CHANNEL_FOCUS,
-                    notificationId = 7001,
-                    title = "Focus session complete",
-                    body = "Great work! Logged $loggedMinutes minutes in Scholar OS.",
-                )
+                // Skip inserting if the background AlarmManager receiver already persisted this session
+                if (reminderScheduler.wasDelivered(eventKey).not()) {
+                    repository.logFocusSession(
+                        courseId = meta.selectedCourseId,
+                        taskId = meta.selectedTaskId,
+                        durationMinutes = loggedMinutes,
+                        mode = meta.mode,
+                        startedAtMillis = startedAt,
+                        completedAtMillis = System.currentTimeMillis(),
+                        syllabusTopicId = meta.selectedTopicId,
+                    )
+                }
+                val prefs = prefsRepo.preferencesFlow.first()
+                if (prefs.focusAlertsEnabled && reminderScheduler.shouldDeliverOnce(eventKey)) {
+                    ScholarNotificationHelper.showNotification(
+                        context = appContext,
+                        channelId = ScholarNotificationHelper.CHANNEL_FOCUS,
+                        notificationId = NotificationPolicy.NOTIF_ID_FOCUS_COMPLETE,
+                        title = "Focus session complete",
+                        body = "Logged ${loggedMinutes}m",
+                        target = NotificationTarget.Focus,
+                        priority = androidx.core.app.NotificationCompat.PRIORITY_HIGH,
+                        category = androidx.core.app.NotificationCompat.CATEGORY_ALARM,
+                    )
+                }
             } finally {
                 isLoggingInFlight.set(false)
             }

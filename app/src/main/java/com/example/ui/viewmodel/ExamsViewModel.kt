@@ -114,13 +114,13 @@ class ExamsViewModel @Inject constructor(
         viewModelScope.launch {
             val cleaned = exam.copy(title = exam.title.trim(), syllabusScope = exam.syllabusScope.trim())
             val id = repository.saveExam(cleaned)
-            reminderScheduler.scheduleExamReminder(cleaned.copy(id = id))
+            reminderScheduler.scheduleExamReminders(cleaned.copy(id = id))
         }
     }
 
     fun deleteExam(examId: Long) {
         viewModelScope.launch {
-            reminderScheduler.cancelExamReminder(examId)
+            reminderScheduler.cancelExamReminders(examId)
             repository.deleteExam(examId)
         }
     }

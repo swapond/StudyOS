@@ -59,6 +59,11 @@ fun SettingsScreen(
     onSetAttendanceMinimum: (Int) -> Unit = {},
     onSetFocusDurations: (Int, Int, Int) -> Unit,
     onSetRemindersEnabled: (Boolean) -> Unit,
+    onSetClassRemindersEnabled: (Boolean) -> Unit = {},
+    onSetAttendanceRemindersEnabled: (Boolean) -> Unit = {},
+    onSetCriticalAttendanceAlertsEnabled: (Boolean) -> Unit = {},
+    onSetFocusAlertsEnabled: (Boolean) -> Unit = {},
+    onSetQuietHours: (Boolean, Int, Int) -> Unit = { _, _, _ -> },
     onSetDailyDigest: (Boolean, Int, Int) -> Unit,
     onClearAllData: () -> Unit,
     onExportBackup: (Uri) -> Unit,
@@ -210,6 +215,11 @@ fun SettingsScreen(
                         SettingsPage.NOTIFICATIONS -> NotificationsSettingsSubpage(
                             prefs = prefs,
                             onSetRemindersEnabled = onSetRemindersEnabled,
+                            onSetClassRemindersEnabled = onSetClassRemindersEnabled,
+                            onSetAttendanceRemindersEnabled = onSetAttendanceRemindersEnabled,
+                            onSetCriticalAttendanceAlertsEnabled = onSetCriticalAttendanceAlertsEnabled,
+                            onSetFocusAlertsEnabled = onSetFocusAlertsEnabled,
+                            onSetQuietHours = onSetQuietHours,
                             onSetDailyDigest = onSetDailyDigest,
                         )
 

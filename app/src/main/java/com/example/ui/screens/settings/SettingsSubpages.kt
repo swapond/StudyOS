@@ -398,16 +398,61 @@ fun FocusSettingsSubpage(
 fun NotificationsSettingsSubpage(
     prefs: UserPreferences,
     onSetRemindersEnabled: (Boolean) -> Unit,
+    onSetClassRemindersEnabled: (Boolean) -> Unit = {},
+    onSetAttendanceRemindersEnabled: (Boolean) -> Unit = {},
+    onSetCriticalAttendanceAlertsEnabled: (Boolean) -> Unit = {},
+    onSetFocusAlertsEnabled: (Boolean) -> Unit = {},
+    onSetQuietHours: (Boolean, Int, Int) -> Unit = { _, _, _ -> },
     onSetDailyDigest: (Boolean, Int, Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     var showBriefingTimePicker by remember { mutableStateOf(false) }
+    var editingQuietField by remember { mutableStateOf<String?>(null) }
+    var pendingPermissionAction by remember { mutableStateOf<String?>(null) }
+    var hasNotificationAccess by remember {
+        mutableStateOf(ScholarNotificationHelper.hasNotificationPermission(context))
+    }
+    var hasExactAlarmAccess by remember {
+        mutableStateOf(ScholarNotificationHelper.canScheduleExactAlarms(context))
+    }
+
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                hasNotificationAccess = ScholarNotificationHelper.hasNotificationPermission(context)
+                hasExactAlarmAccess = ScholarNotificationHelper.canScheduleExactAlarms(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val notificationLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
-        onSetRemindersEnabled(granted)
+        hasNotificationAccess = granted && ScholarNotificationHelper.hasNotificationPermission(context)
+        when (pendingPermissionAction) {
+            "reminders" -> onSetRemindersEnabled(granted)
+            "briefing" -> onSetDailyDigest(granted, prefs.dailyDigestHour, prefs.dailyDigestMinute)
+            "classes" -> onSetClassRemindersEnabled(granted)
+            "attendance" -> onSetAttendanceRemindersEnabled(granted)
+            "critical" -> onSetCriticalAttendanceAlertsEnabled(granted)
+            "focus" -> onSetFocusAlertsEnabled(granted)
+        }
+        pendingPermissionAction = null
+    }
+
+    fun requestOrRun(actionKey: String, enable: Boolean, onApply: (Boolean) -> Unit) {
+        if (enable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !ScholarNotificationHelper.hasNotificationPermission(context)
+        ) {
+            pendingPermissionAction = actionKey
+            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            onApply(enable)
+        }
     }
 
     val briefingMinuteOfDay = prefs.dailyDigestHour * 60 + prefs.dailyDigestMinute
@@ -420,33 +465,77 @@ fun NotificationsSettingsSubpage(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        if (!hasNotificationAccess) {
+            item {
+                SettingsGroup {
+                    SettingsNavRow(
+                        title = "Notifications Disabled",
+                        value = "Open Settings",
+                        onClick = { ScholarNotificationHelper.openNotificationSettings(context) },
+                        modifier = Modifier.testTag("settings_notification_permission_row"),
+                    )
+                }
+            }
+        }
+
         item {
             SettingsGroup {
                 SettingsToggleRow(
                     title = "Task & Exam Reminders",
                     checked = prefs.remindersEnabled,
                     onCheckedChange = { enable ->
-                        if (enable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                            !ScholarNotificationHelper.hasNotificationPermission(context)
-                        ) {
-                            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        } else {
-                            onSetRemindersEnabled(enable)
-                        }
+                        requestOrRun("reminders", enable, onSetRemindersEnabled)
                     },
                     toggleTestTag = "settings_reminders_toggle",
                 )
                 SettingsDivider()
                 SettingsToggleRow(
+                    title = "Class Reminders",
+                    checked = prefs.classRemindersEnabled,
+                    onCheckedChange = { enable ->
+                        requestOrRun("classes", enable, onSetClassRemindersEnabled)
+                    },
+                    toggleTestTag = "settings_class_reminders_toggle",
+                )
+                SettingsDivider()
+                SettingsToggleRow(
+                    title = "Attendance Prompts",
+                    checked = prefs.attendanceRemindersEnabled,
+                    onCheckedChange = { enable ->
+                        requestOrRun("attendance", enable, onSetAttendanceRemindersEnabled)
+                    },
+                    toggleTestTag = "settings_attendance_prompts_toggle",
+                )
+                SettingsDivider()
+                SettingsToggleRow(
+                    title = "Critical Attendance Warnings",
+                    checked = prefs.criticalAttendanceAlertsEnabled,
+                    onCheckedChange = { enable ->
+                        requestOrRun("critical", enable, onSetCriticalAttendanceAlertsEnabled)
+                    },
+                    toggleTestTag = "settings_critical_attendance_toggle",
+                )
+                SettingsDivider()
+                SettingsToggleRow(
+                    title = "Focus Timer Alerts",
+                    checked = prefs.focusAlertsEnabled,
+                    onCheckedChange = { enable ->
+                        requestOrRun("focus", enable, onSetFocusAlertsEnabled)
+                    },
+                    toggleTestTag = "settings_focus_alerts_toggle",
+                )
+            }
+        }
+
+        item {
+            SettingsGroup {
+                SettingsToggleRow(
                     title = "Morning Academic Briefing",
                     checked = prefs.dailyDigestEnabled,
                     onCheckedChange = { enable ->
-                        if (enable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                            !ScholarNotificationHelper.hasNotificationPermission(context)
-                        ) {
-                            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        requestOrRun("briefing", enable) {
+                            onSetDailyDigest(it, prefs.dailyDigestHour, prefs.dailyDigestMinute)
                         }
-                        onSetDailyDigest(enable, prefs.dailyDigestHour, prefs.dailyDigestMinute)
                     },
                     toggleTestTag = "settings_briefing_toggle",
                 )
@@ -461,8 +550,47 @@ fun NotificationsSettingsSubpage(
                 }
             }
         }
+
         item {
             SettingsGroup {
+                SettingsToggleRow(
+                    title = "Quiet Hours",
+                    checked = prefs.quietHoursEnabled,
+                    onCheckedChange = { enable ->
+                        onSetQuietHours(enable, prefs.quietHoursStartMinutes, prefs.quietHoursEndMinutes)
+                    },
+                    toggleTestTag = "settings_quiet_hours_toggle",
+                )
+                if (prefs.quietHoursEnabled) {
+                    SettingsDivider()
+                    SettingsNavRow(
+                        title = "Starts",
+                        value = formatMinuteOfDay(prefs.quietHoursStartMinutes),
+                        onClick = { editingQuietField = "start" },
+                        modifier = Modifier.testTag("settings_quiet_start_row"),
+                    )
+                    SettingsDivider()
+                    SettingsNavRow(
+                        title = "Ends",
+                        value = formatMinuteOfDay(prefs.quietHoursEndMinutes),
+                        onClick = { editingQuietField = "end" },
+                        modifier = Modifier.testTag("settings_quiet_end_row"),
+                    )
+                }
+            }
+        }
+
+        item {
+            SettingsGroup {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    SettingsNavRow(
+                        title = "Exact Alarms",
+                        value = if (hasExactAlarmAccess) "Allowed" else "Allow",
+                        onClick = { ScholarNotificationHelper.openExactAlarmSettings(context) },
+                        modifier = Modifier.testTag("settings_exact_alarm_row"),
+                    )
+                    SettingsDivider()
+                }
                 SettingsNavRow(
                     title = "Alerts",
                     value = "Critical only",
@@ -503,6 +631,46 @@ fun NotificationsSettingsSubpage(
             },
             dismissButton = {
                 TextButton(onClick = { showBriefingTimePicker = false }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+
+    editingQuietField?.let { field ->
+        val initialMinutes = if (field == "start") prefs.quietHoursStartMinutes else prefs.quietHoursEndMinutes
+        val timeState = rememberTimePickerState(
+            initialHour = (initialMinutes / 60).coerceIn(0, 23),
+            initialMinute = (initialMinutes % 60).coerceIn(0, 59),
+            is24Hour = false,
+        )
+        AlertDialog(
+            onDismissRequest = { editingQuietField = null },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = {
+                Text(
+                    text = if (field == "start") "Quiet Hours Start" else "Quiet Hours End",
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            },
+            text = { TimePicker(state = timeState) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val minutes = timeState.hour * 60 + timeState.minute
+                        if (field == "start") {
+                            onSetQuietHours(prefs.quietHoursEnabled, minutes, prefs.quietHoursEndMinutes)
+                        } else {
+                            onSetQuietHours(prefs.quietHoursEnabled, prefs.quietHoursStartMinutes, minutes)
+                        }
+                        editingQuietField = null
+                    },
+                ) {
+                    Text("Set")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingQuietField = null }) {
                     Text("Cancel")
                 }
             },

@@ -259,7 +259,16 @@ class TaskViewModel @Inject constructor(
 
     fun updateTaskStatus(task: TaskEntity, status: TaskStatus) {
         viewModelScope.launch {
+            val updated = task.copy(
+                status = status,
+                completedAtMillis = if (status == TaskStatus.DONE) System.currentTimeMillis() else null,
+            )
             repository.updateTaskStatus(task, status)
+            if (status == TaskStatus.DONE) {
+                reminderScheduler.cancelTaskReminder(task.id)
+            } else if (updated.reminderMinutesBefore != null) {
+                reminderScheduler.scheduleTaskReminder(updated)
+            }
             ScholarWidgetUpdater.requestUpdate(appContext)
         }
     }
@@ -273,6 +282,12 @@ class TaskViewModel @Inject constructor(
     fun snoozeTaskToDate(task: TaskEntity, newEpochDay: Long) {
         viewModelScope.launch {
             repository.snoozeTaskToDate(task, newEpochDay)
+            val updated = task.copy(dueDateEpochDay = newEpochDay)
+            if (updated.status != TaskStatus.DONE && updated.reminderMinutesBefore != null) {
+                reminderScheduler.scheduleTaskReminder(updated)
+            } else {
+                reminderScheduler.cancelTaskReminder(task.id)
+            }
             ScholarWidgetUpdater.requestUpdate(appContext)
         }
     }
