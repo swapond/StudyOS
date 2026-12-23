@@ -33,10 +33,14 @@ jobs:
       - name: Set up Android SDK & accept licenses
         uses: android-actions/setup-android@v4
         with:
-          packages: |
-            platform-tools
-            platforms;android-37.0
-            build-tools;37.0.0
+          packages: 'platform-tools platforms;android-37.0 build-tools;37.0.0'
+
+      - name: Ensure Android 37 SDK path compatibility
+        run: |
+          SDK_DIR="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          if [ -n "$SDK_DIR" ] && [ -d "$SDK_DIR/platforms/android-37.0" ] && [ ! -e "$SDK_DIR/platforms/android-37" ]; then
+            ln -s "$SDK_DIR/platforms/android-37.0" "$SDK_DIR/platforms/android-37"
+          fi
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
@@ -49,7 +53,7 @@ jobs:
           chmod +x gradlew
 
       - name: Run unit & Robolectric tests
-        run: ./gradlew :app:testDebugUnitTest --stacktrace
+        run: ./gradlew :app:testDebugUnitTest --stacktrace -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" -Dorg.gradle.workers.max=2
 
       - name: Upload test report on failure
         if: failure()
@@ -60,7 +64,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Build Debug APK
-        run: ./gradlew :app:assembleDebug --stacktrace
+        run: ./gradlew :app:assembleDebug --stacktrace -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" -Dorg.gradle.workers.max=2
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v7
@@ -91,7 +95,7 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           echo "$KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_PATH"
-          ./gradlew :app:assembleRelease :app:bundleRelease
+          ./gradlew :app:assembleRelease :app:bundleRelease --stacktrace -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" -Dorg.gradle.workers.max=2
 
       - name: Upload Release APK & AAB
         if: steps.check_release.outputs.enabled == 'true'
