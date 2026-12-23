@@ -1,23 +1,30 @@
 package com.example.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CalendarViewWeek
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.GridView
@@ -36,28 +43,20 @@ import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -68,11 +67,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
+import com.example.BuildConfig
+import com.example.R
 import androidx.credentials.CredentialManager
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -84,8 +87,18 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.example.auth.attemptAutoSignIn
+import com.example.core.designsystem.components.GlassFloatingActionButton
+import com.example.core.designsystem.components.GlassIconButton
+import com.example.core.designsystem.components.GlassNavItem
+import com.example.core.designsystem.components.GlassNavigationBar
+import com.example.core.designsystem.components.GlassToolbarAction
+import com.example.core.designsystem.components.GlassToolbarGroup
+import com.example.core.designsystem.glass.GlassBackdropHost
+import com.example.core.designsystem.glass.GlassVariant
+import com.example.core.designsystem.showcase.DesignSystemShowcaseScreen
 import com.example.data.local.TaskWithSubtasks
 import com.example.ui.components.QuickAddSheet
+import com.example.ui.components.TaskBulkActions
 import com.example.ui.components.TaskDetailSheet
 import com.example.ui.navigation.ScholarRoute
 import com.example.ui.navigation.SmartListKind
@@ -127,6 +140,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 private data class PrimaryTabItem(
+    val id: String,
     val label: String,
     val route: ScholarRoute,
     val selectedIcon: ImageVector,
@@ -134,7 +148,7 @@ private data class PrimaryTabItem(
     val testTag: String,
 )
 
-@OptIn(ExperimentalMaterial3Api::class, FlowPreview::class)
+@OptIn(FlowPreview::class)
 @Composable
 fun ScholarAppShell(
     openQuickAddInitially: Boolean = false,
@@ -215,7 +229,56 @@ fun ScholarAppShell(
     }
 
     val taskState by taskViewModel.uiState.collectAsStateWithLifecycle()
-    val focusState by focusViewModel.uiState.collectAsStateWithLifecycle()
+
+    val taskBulkActions = remember(taskViewModel, scope, snackbarHostState) {
+        TaskBulkActions(
+            onSetCompleted = { ids, done ->
+                taskViewModel.bulkSetTasksCompleted(ids, done)
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        message = if (done) "Completed ${ids.size} task${if (ids.size == 1) "" else "s"}" else "Reopened ${ids.size} task${if (ids.size == 1) "" else "s"}",
+                        duration = SnackbarDuration.Short,
+                    )
+                }
+            },
+            onReschedule = { ids, epochDay ->
+                taskViewModel.bulkRescheduleTasks(ids, epochDay)
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        message = if (epochDay == null) "Moved ${ids.size} task${if (ids.size == 1) "" else "s"} to Inbox" else "Rescheduled ${ids.size} task${if (ids.size == 1) "" else "s"}",
+                        duration = SnackbarDuration.Short,
+                    )
+                }
+            },
+            onSetPriority = { ids, priority ->
+                taskViewModel.bulkUpdateTasksPriority(ids, priority)
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        message = "Updated priority for ${ids.size} task${if (ids.size == 1) "" else "s"}",
+                        duration = SnackbarDuration.Short,
+                    )
+                }
+            },
+            onAssignCourse = { ids, courseId ->
+                taskViewModel.bulkAssignTasksCourse(ids, courseId)
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        message = "Updated course for ${ids.size} task${if (ids.size == 1) "" else "s"}",
+                        duration = SnackbarDuration.Short,
+                    )
+                }
+            },
+            onDelete = { ids ->
+                taskViewModel.bulkDeleteTasks(ids)
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        message = "Deleted ${ids.size} task${if (ids.size == 1) "" else "s"}",
+                        duration = SnackbarDuration.Short,
+                    )
+                }
+            },
+        )
+    }
 
     var showQuickAdd by remember { mutableStateOf(openQuickAddInitially) }
     var quickAddCourseId by remember { mutableStateOf<Long?>(null) }
@@ -226,11 +289,30 @@ fun ScholarAppShell(
 
     val primaryTabs = remember {
         listOf(
-            PrimaryTabItem("Today", ScholarRoute.Today, Icons.Rounded.Today, Icons.Outlined.Today, "nav_today"),
-            PrimaryTabItem("Calendar", ScholarRoute.Calendar, Icons.Rounded.CalendarMonth, Icons.Outlined.CalendarMonth, "nav_calendar"),
-            PrimaryTabItem("Courses", ScholarRoute.Courses, Icons.Rounded.School, Icons.Outlined.School, "nav_courses"),
-            PrimaryTabItem("Focus", ScholarRoute.Focus(), Icons.Rounded.Timer, Icons.Outlined.Timer, "nav_focus"),
+            PrimaryTabItem("today", "Today", ScholarRoute.Today, Icons.Rounded.Today, Icons.Outlined.Today, "nav_today"),
+            PrimaryTabItem("calendar", "Calendar", ScholarRoute.Calendar, Icons.Rounded.CalendarMonth, Icons.Outlined.CalendarMonth, "nav_calendar"),
+            PrimaryTabItem("courses", "Courses", ScholarRoute.Courses, Icons.Rounded.School, Icons.Outlined.School, "nav_courses"),
+            PrimaryTabItem("focus", "Focus", ScholarRoute.Focus(), Icons.Rounded.Timer, Icons.Outlined.Timer, "nav_focus"),
         )
+    }
+
+    val glassNavItems = remember(primaryTabs) {
+        primaryTabs.map { tab ->
+            GlassNavItem(
+                id = tab.id,
+                label = tab.label,
+                icon = tab.unselectedIcon,
+                selectedIcon = tab.selectedIcon,
+                testTag = tab.testTag,
+            )
+        }
+    }
+
+    val selectedTabIndex = when {
+        currentDest?.hasRoute<ScholarRoute.Calendar>() == true -> 1
+        currentDest?.hasRoute<ScholarRoute.Courses>() == true -> 2
+        currentDest?.hasRoute<ScholarRoute.Focus>() == true -> 3
+        else -> 0
     }
 
     // Undo completion snackbar
@@ -263,14 +345,46 @@ fun ScholarAppShell(
     }
 
     val isCourseDetail = currentDest?.hasRoute<ScholarRoute.CourseDetail>() == true
+    val isSettings = currentDest?.hasRoute<ScholarRoute.Settings>() == true
+    val isDesignShowcase = BuildConfig.DEBUG && currentDest?.hasRoute<ScholarRoute.DesignShowcase>() == true
+    val isStandaloneScreen = isCourseDetail || isSettings || isDesignShowcase
+
+    var isBulkSelectionActive by remember { mutableStateOf(false) }
+    var openCreateCourseSignal by remember { mutableStateOf(0) }
+    val isCoursesTab = currentDest?.hasRoute<ScholarRoute.Courses>() == true
+    LaunchedEffect(isBulkSelectionActive) {
+        if (isBulkSelectionActive) {
+            snackbarHostState.currentSnackbarData?.dismiss()
+        }
+    }
+
+    val showQuickAddFab = !isStandaloneScreen &&
+        !isBulkSelectionActive &&
+        currentDest?.hasRoute<ScholarRoute.Focus>() != true &&
+        currentDest?.hasRoute<ScholarRoute.Exams>() != true &&
+        currentDest?.hasRoute<ScholarRoute.Settings>() != true &&
+        currentDest?.hasRoute<ScholarRoute.CloudSync>() != true
 
     ModalNavigationDrawer(
         drawerState = drawerState,
-        gesturesEnabled = !isCourseDetail,
+        gesturesEnabled = !isStandaloneScreen,
         drawerContent = {
-            ModalDrawerSheet(modifier = Modifier.width(296.dp)) {
-                Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
-                    Text("Scholar OS", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+            ModalDrawerSheet(
+                modifier = Modifier.width(296.dp),
+                drawerContainerColor = MaterialTheme.colorScheme.surface,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(bottom = 24.dp),
+                ) {
+                Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp)) {
+                    Text(
+                        "Scholar OS",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
                     Text(
                         "Your university life, organized.",
                         style = MaterialTheme.typography.bodySmall,
@@ -295,24 +409,30 @@ fun ScholarAppShell(
                 )
                 NavigationDrawerItem(
                     label = { Text("Inbox") },
-                    selected = false,
-                    onClick = { scope.launch { drawerState.close() }; navigateTopLevel(ScholarRoute.SmartList(SmartListKind.INBOX)) },
+                    selected = currentDest?.hasRoute<ScholarRoute.Inbox>() == true,
+                    onClick = { scope.launch { drawerState.close() }; navigateTopLevel(ScholarRoute.Inbox) },
                     icon = { Icon(Icons.Outlined.Inbox, contentDescription = null) },
-                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                    modifier = Modifier
+                        .padding(NavigationDrawerItemDefaults.ItemPadding)
+                        .testTag("drawer_inbox"),
                 )
                 NavigationDrawerItem(
                     label = { Text("Next 7 Days") },
-                    selected = false,
-                    onClick = { scope.launch { drawerState.close() }; navigateTopLevel(ScholarRoute.SmartList(SmartListKind.NEXT_7_DAYS)) },
+                    selected = currentDest?.hasRoute<ScholarRoute.Next7Days>() == true,
+                    onClick = { scope.launch { drawerState.close() }; navigateTopLevel(ScholarRoute.Next7Days) },
                     icon = { Icon(Icons.Outlined.CalendarViewWeek, contentDescription = null) },
-                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                    modifier = Modifier
+                        .padding(NavigationDrawerItemDefaults.ItemPadding)
+                        .testTag("drawer_next_7_days"),
                 )
                 NavigationDrawerItem(
                     label = { Text("All Tasks") },
-                    selected = false,
-                    onClick = { scope.launch { drawerState.close() }; navigateTopLevel(ScholarRoute.SmartList(SmartListKind.ALL_TASKS)) },
+                    selected = currentDest?.hasRoute<ScholarRoute.AllTasks>() == true,
+                    onClick = { scope.launch { drawerState.close() }; navigateTopLevel(ScholarRoute.AllTasks) },
                     icon = { Icon(Icons.Outlined.CheckCircle, contentDescription = null) },
-                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                    modifier = Modifier
+                        .padding(NavigationDrawerItemDefaults.ItemPadding)
+                        .testTag("drawer_all_tasks"),
                 )
                 NavigationDrawerItem(
                     label = { Text("Priority Matrix") },
@@ -340,7 +460,7 @@ fun ScholarAppShell(
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
                 )
                 NavigationDrawerItem(
-                    label = { Text("Exams & Study Prep") },
+                    label = { Text("Exams") },
                     selected = currentDest?.hasRoute<ScholarRoute.Exams>() == true,
                     onClick = { scope.launch { drawerState.close() }; navigateTopLevel(ScholarRoute.Exams) },
                     icon = { Icon(Icons.Outlined.Quiz, contentDescription = null) },
@@ -368,117 +488,145 @@ fun ScholarAppShell(
                         .testTag("drawer_cloud_sync"),
                 )
                 NavigationDrawerItem(
-                    label = { Text("Settings & Backup") },
+                    label = { Text("Settings") },
                     selected = currentDest?.hasRoute<ScholarRoute.Settings>() == true,
                     onClick = { scope.launch { drawerState.close() }; navigateTopLevel(ScholarRoute.Settings) },
                     icon = { Icon(Icons.Outlined.Settings, contentDescription = null) },
                     modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
                 )
+                }
             }
         },
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
+        ) {
             val useRail = maxWidth >= 600.dp
 
-            Scaffold(
-                contentWindowInsets = WindowInsets.safeDrawing,
-                topBar = {
-                    if (!isCourseDetail) {
-                        TopAppBar(
-                            title = { Text("Scholar OS", style = MaterialTheme.typography.titleMedium) },
-                            navigationIcon = {
-                                IconButton(
-                                    onClick = { scope.launch { drawerState.open() } },
-                                    modifier = Modifier.testTag("drawer_menu_button"),
-                                ) {
-                                    Icon(Icons.Outlined.Menu, contentDescription = "Open navigation menu")
-                                }
-                            },
-                            actions = {
-                                IconButton(
+            // Two-Layer Architecture:
+            // Layer A = Clean neutral content layer recorded by GlassBackdropHost
+            // Layer B = Floating Liquid Glass chrome overlaid above Layer A (zero recursive sampling)
+            GlassBackdropHost(
+                modifier = Modifier.fillMaxSize(),
+                overlay = {
+                    if (!isStandaloneScreen) {
+                        // Floating top Liquid Glass toolbar controls
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .fillMaxWidth()
+                                .statusBarsPadding()
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            GlassIconButton(
+                                icon = Icons.Outlined.Menu,
+                                contentDescription = "Open navigation menu",
+                                onClick = { scope.launch { drawerState.open() } },
+                                variant = GlassVariant.REGULAR,
+                                modifier = Modifier.testTag("drawer_menu_button"),
+                            )
+
+                            GlassToolbarGroup(variant = GlassVariant.REGULAR) {
+                                val iconTint = MaterialTheme.colorScheme.onSurface
+                                GlassToolbarAction(
+                                    icon = if (currentUser != null) Icons.Outlined.CloudDone else Icons.Outlined.CloudOff,
+                                    contentDescription = if (currentUser != null) "Cloud sync connected" else "Cloud sync offline",
+                                    tooltip = if (currentUser != null) "Cloud sync connected" else "Cloud sync",
+                                    tint = iconTint,
                                     onClick = { navigateTopLevel(ScholarRoute.CloudSync) },
-                                    modifier = Modifier.testTag("top_cloud_button"),
-                                ) {
-                                    Icon(
-                                        imageVector = if (currentUser != null) Icons.Rounded.CloudDone else Icons.Outlined.CloudOff,
-                                        contentDescription = if (currentUser != null) "Cloud sync connected" else "Cloud sync offline",
-                                        tint = if (currentUser != null) LocalScholarColors.current.success else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                                IconButton(
+                                    testTag = "top_cloud_button",
+                                )
+                                GlassToolbarAction(
+                                    icon = ImageVector.vectorResource(id = R.drawable.ic_clipboard_list),
+                                    contentDescription = "Exams",
+                                    tooltip = "Exams",
+                                    tint = iconTint,
                                     onClick = { navigateTopLevel(ScholarRoute.Exams) },
-                                    modifier = Modifier.testTag("top_exams_button"),
-                                ) {
-                                    Icon(Icons.Outlined.Quiz, contentDescription = "Exams and prep")
-                                }
-                                IconButton(
+                                    testTag = "top_exams_button",
+                                )
+                                GlassToolbarAction(
+                                    icon = Icons.Outlined.Analytics,
+                                    contentDescription = "Academic analytics",
+                                    tooltip = "Analytics",
+                                    tint = iconTint,
                                     onClick = { navigateTopLevel(ScholarRoute.Analytics) },
-                                    modifier = Modifier.testTag("top_analytics_button"),
-                                ) {
-                                    Icon(Icons.Outlined.Analytics, contentDescription = "Academic analytics")
-                                }
-                            },
-                            colors = TopAppBarDefaults.topAppBarColors(
-                                containerColor = MaterialTheme.colorScheme.background,
-                            ),
-                        )
-                    }
-                },
-                bottomBar = {
-                    if (!useRail && !isCourseDetail) {
-                        NavigationBar {
-                            primaryTabs.forEach { tab ->
-                                val selected = when (tab.route) {
-                                    ScholarRoute.Today -> currentDest?.hasRoute<ScholarRoute.Today>() == true
-                                    ScholarRoute.Calendar -> currentDest?.hasRoute<ScholarRoute.Calendar>() == true
-                                    ScholarRoute.Courses -> currentDest?.hasRoute<ScholarRoute.Courses>() == true
-                                    is ScholarRoute.Focus -> currentDest?.hasRoute<ScholarRoute.Focus>() == true
-                                    else -> false
-                                }
-                                NavigationBarItem(
-                                    selected = selected,
-                                    onClick = { navigateTopLevel(tab.route) },
-                                    icon = {
-                                        Icon(
-                                            if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                            contentDescription = tab.label,
-                                        )
-                                    },
-                                    label = { Text(tab.label, maxLines = 1) },
-                                    modifier = Modifier.testTag(tab.testTag),
+                                    testTag = "top_analytics_button",
                                 )
                             }
                         }
                     }
-                },
-                floatingActionButton = {
-                    if (!isCourseDetail &&
-                        currentDest?.hasRoute<ScholarRoute.Focus>() != true &&
-                        currentDest?.hasRoute<ScholarRoute.Settings>() != true &&
-                        currentDest?.hasRoute<ScholarRoute.CloudSync>() != true
-                    ) {
-                        FloatingActionButton(
+
+                    // Floating Quick-Add Glass FAB
+                    if (showQuickAddFab) {
+                        GlassFloatingActionButton(
+                            icon = Icons.Rounded.Add,
+                            contentDescription = if (isCoursesTab) "Add new course" else "Quick add task",
                             onClick = {
-                                quickAddCourseId = null
-                                showQuickAdd = true
+                                if (isCoursesTab) {
+                                    openCreateCourseSignal++
+                                } else {
+                                    quickAddCourseId = null
+                                    showQuickAdd = true
+                                }
                             },
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.testTag("quick_add_fab"),
-                        ) {
-                            Icon(Icons.Rounded.Add, contentDescription = "Quick add task")
-                        }
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .navigationBarsPadding()
+                                .padding(
+                                    end = 18.dp,
+                                    bottom = if (!useRail) 88.dp else 20.dp,
+                                )
+                                .testTag("quick_add_fab"),
+                        )
                     }
+
+                    // Floating Liquid Glass Capsule Bottom Navigation Bar (Compact screens)
+                    if (!useRail && !isStandaloneScreen) {
+                        GlassNavigationBar(
+                            items = glassNavItems,
+                            selectedIndex = selectedTabIndex,
+                            onSelect = { idx -> navigateTopLevel(primaryTabs[idx].route) },
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .navigationBarsPadding()
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                                .widthIn(max = 420.dp)
+                                .fillMaxWidth(),
+                        )
+                    }
+
+                    // Undo completion & status Snackbar positioned cleanly above floating nav bar
+                    SnackbarHost(
+                        hostState = snackbarHostState,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                            .padding(
+                                start = 16.dp,
+                                end = 16.dp,
+                                bottom = when {
+                                    isBulkSelectionActive -> 158.dp
+                                    !useRail && !isStandaloneScreen -> 86.dp
+                                    else -> 16.dp
+                                },
+                            ),
+                    )
                 },
-                snackbarHost = { SnackbarHost(snackbarHostState) },
-            ) { innerPadding ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding),
-                ) {
-                    if (useRail && !isCourseDetail) {
-                        NavigationRail(modifier = Modifier.fillMaxHeight()) {
+            ) {
+                // Layer A: Clean neutral academic content layer
+                Row(modifier = Modifier.fillMaxSize()) {
+                    if (useRail && !isStandaloneScreen) {
+                        NavigationRail(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .statusBarsPadding()
+                                .padding(top = 64.dp),
+                            containerColor = MaterialTheme.colorScheme.surface,
+                        ) {
                             primaryTabs.forEach { tab ->
                                 val selected = when (tab.route) {
                                     ScholarRoute.Today -> currentDest?.hasRoute<ScholarRoute.Today>() == true
@@ -503,7 +651,11 @@ fun ScholarAppShell(
                         }
                     }
 
-                    Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                    ) {
                         NavHost(
                             navController = navController,
                             startDestination = ScholarRoute.Today,
@@ -524,8 +676,11 @@ fun ScholarAppShell(
                                     onDeleteTask = taskViewModel::deleteTask,
                                     onLogClassAttendance = taskViewModel::logTodayAttendance,
                                     onOpenCourse = { courseId -> navController.navigate(ScholarRoute.CourseDetail(courseId)) },
+                                    onOpenCourseTab = { courseId, tab -> navController.navigate(ScholarRoute.CourseDetail(courseId, tab)) },
                                     onLoadSampleSemester = taskViewModel::loadSampleSemester,
                                     onDismissWelcome = taskViewModel::dismissWelcomeBanner,
+                                    bulkActions = taskBulkActions,
+                                    onSelectionModeChanged = { isBulkSelectionActive = it },
                                 )
                             }
 
@@ -536,11 +691,14 @@ fun ScholarAppShell(
                                     state = calState,
                                     onSelectDate = calVm::selectDate,
                                     onShiftDate = calVm::shiftDate,
+                                    onShiftMonth = calVm::shiftMonth,
                                     onChangeMode = calVm::setViewMode,
                                     onLogAttendance = calVm::logAttendance,
                                     onToggleTask = calVm::toggleTask,
                                     onOpenTaskDetail = { editingTaskItem = it },
                                     onOpenCourse = { courseId -> navController.navigate(ScholarRoute.CourseDetail(courseId)) },
+                                    onRescheduleTask = calVm::rescheduleTask,
+                                    onRescheduleClassSlot = calVm::rescheduleClassSlot,
                                 )
                             }
 
@@ -550,10 +708,24 @@ fun ScholarAppShell(
                                 CoursesScreen(
                                     state = coursesState,
                                     onOpenCourseDetail = { courseId -> navController.navigate(ScholarRoute.CourseDetail(courseId)) },
-                                    onCreateCourse = { code, name, inst, room, credits, colorKey, target, slots ->
-                                        coursesVm.saveCourse(0L, code, name, inst, room, credits, colorKey, target, slots)
+                                    onOpenCourseDetailTab = { courseId, tab -> navController.navigate(ScholarRoute.CourseDetail(courseId, tab)) },
+                                    onCreateCourse = { code, name, credits, colorKey, minPct, targetPct, slots ->
+                                        coursesVm.saveCourse(
+                                            existing = null,
+                                            code = code,
+                                            name = name,
+                                            credits = credits,
+                                            colorKey = colorKey,
+                                            attendanceMinimumPercent = minPct,
+                                            attendanceTargetPercent = targetPct,
+                                            slots = slots,
+                                        )
                                     },
                                     onLoadSampleSemester = taskViewModel::loadSampleSemester,
+                                    onSelectSemester = coursesVm::setActiveSemester,
+                                    onCreateSemester = coursesVm::createSemester,
+                                    openAddCourseSignal = openCreateCourseSignal,
+                                    onConsumeAddCourseSignal = { openCreateCourseSignal = 0 },
                                 )
                             }
 
@@ -565,19 +737,44 @@ fun ScholarAppShell(
 
                                 CourseDetailScreen(
                                     state = detailState,
+                                    initialTab = route.initialTab,
                                     onBack = { navController.popBackStack() },
-                                    onUpdateCourse = { code, name, inst, room, credits, colorKey, target, slots ->
-                                        coursesVm.saveCourse(route.courseId, code, name, inst, room, credits, colorKey, target, slots)
+                                    onUpdateCourse = { code, name, credits, colorKey, minPct, targetPct, slots ->
+                                        coursesVm.saveCourse(
+                                            existing = detailState.course,
+                                            code = code,
+                                            name = name,
+                                            credits = credits,
+                                            colorKey = colorKey,
+                                            attendanceMinimumPercent = minPct,
+                                            attendanceTargetPercent = targetPct,
+                                            slots = slots,
+                                        )
                                     },
                                     onDeleteCourse = coursesVm::deleteCourse,
-                                    onLogAttendance = { cid, status -> coursesVm.logAttendance(cid, status) },
+                                    onRecordAttendance = { cid, date, slotId, status, note ->
+                                        coursesVm.logAttendance(cid, status, date, slotId, note)
+                                    },
+                                    onUpdateAttendance = coursesVm::updateAttendanceRecord,
+                                    onBulkRecordAttendance = coursesVm::bulkRecordAttendance,
+                                    onRestoreAttendance = coursesVm::restoreAttendanceRecord,
                                     onDeleteAttendance = coursesVm::deleteAttendance,
-                                    onAddSyllabusTopic = coursesVm::addSyllabusTopic,
-                                    onCycleTopicMastery = coursesVm::cycleTopicMastery,
+                                    onAddSyllabusTopic = { cid, mod, title, mins, order, revDay, examId, notes ->
+                                        coursesVm.addSyllabusTopic(cid, mod, title, mins, order, revDay, examId, notes)
+                                    },
+                                    onSaveSyllabusTopic = coursesVm::saveSyllabusTopic,
+                                    onBulkAddSyllabusTopics = coursesVm::bulkAddSyllabusTopics,
+                                    onSetTopicMastery = coursesVm::setTopicMastery,
                                     onToggleTopicCompleted = coursesVm::toggleTopicCompleted,
-                                    onScheduleStudyTask = coursesVm::scheduleStudyTaskForTopic,
+                                    onMoveTopic = coursesVm::moveTopicWithinModule,
+                                    onScheduleStudyTask = { c, t -> coursesVm.scheduleStudyTaskForTopic(c, t) },
+                                    onStartFocusForTopic = { c, t ->
+                                        focusViewModel.setContextSelection(c.id, null, t.id)
+                                        navigateTopLevel(ScholarRoute.Focus(-1L, c.id))
+                                    },
                                     onDeleteSyllabusTopic = coursesVm::deleteSyllabusTopic,
                                     onSaveAssessment = coursesVm::saveAssessment,
+                                    onLinkExamToGrade = coursesVm::linkExamToGrade,
                                     onDeleteAssessment = coursesVm::deleteAssessment,
                                     onToggleTask = taskViewModel::toggleTaskCompletion,
                                     onOpenTaskDetail = { editingTaskItem = it },
@@ -597,13 +794,78 @@ fun ScholarAppShell(
                             }
 
                             composable<ScholarRoute.Focus> {
+                                val focusState by focusViewModel.uiState.collectAsStateWithLifecycle()
                                 FocusScreen(
                                     state = focusState,
-                                    onSelectMode = focusViewModel::selectMode,
+                                    tickStateFlow = focusViewModel.tickState,
+                                    onSyncClock = focusViewModel::syncTimerWithClock,
+                                    onSelectMode = { mode, duration -> focusViewModel.selectMode(mode, duration) },
+                                    onSelectCustomDuration = focusViewModel::selectCustomDuration,
                                     onToggleStartPause = focusViewModel::toggleStartPause,
                                     onReset = focusViewModel::resetTimer,
                                     onFinishAndLog = focusViewModel::finishAndLogNow,
+                                    onStartBreak = focusViewModel::startBreakPhase,
+                                    onSkipBreak = focusViewModel::skipBreakToFocus,
                                     onSelectContext = focusViewModel::setContextSelection,
+                                    onUpdateSession = focusViewModel::updateFocusSession,
+                                    onDeleteSession = focusViewModel::deleteFocusSession,
+                                )
+                            }
+
+                            composable<ScholarRoute.Inbox> {
+                                SmartListScreen(
+                                    kind = SmartListKind.INBOX,
+                                    state = taskState,
+                                    onToggleTask = taskViewModel::toggleTaskCompletion,
+                                    onOpenTaskDetail = { editingTaskItem = it },
+                                    onSnoozeTaskTomorrow = {
+                                        taskViewModel.snoozeTaskToDate(it, LocalDate.now().plusDays(1).toEpochDay())
+                                    },
+                                    onStartFocusForTask = { task ->
+                                        focusViewModel.setContextSelection(task.courseId, task.id)
+                                        navigateTopLevel(ScholarRoute.Focus(task.id, task.courseId ?: -1L))
+                                    },
+                                    onDeleteTask = taskViewModel::deleteTask,
+                                    bulkActions = taskBulkActions,
+                                    onSelectionModeChanged = { isBulkSelectionActive = it },
+                                )
+                            }
+
+                            composable<ScholarRoute.Next7Days> {
+                                SmartListScreen(
+                                    kind = SmartListKind.NEXT_7_DAYS,
+                                    state = taskState,
+                                    onToggleTask = taskViewModel::toggleTaskCompletion,
+                                    onOpenTaskDetail = { editingTaskItem = it },
+                                    onSnoozeTaskTomorrow = {
+                                        taskViewModel.snoozeTaskToDate(it, LocalDate.now().plusDays(1).toEpochDay())
+                                    },
+                                    onStartFocusForTask = { task ->
+                                        focusViewModel.setContextSelection(task.courseId, task.id)
+                                        navigateTopLevel(ScholarRoute.Focus(task.id, task.courseId ?: -1L))
+                                    },
+                                    onDeleteTask = taskViewModel::deleteTask,
+                                    bulkActions = taskBulkActions,
+                                    onSelectionModeChanged = { isBulkSelectionActive = it },
+                                )
+                            }
+
+                            composable<ScholarRoute.AllTasks> {
+                                SmartListScreen(
+                                    kind = SmartListKind.ALL_TASKS,
+                                    state = taskState,
+                                    onToggleTask = taskViewModel::toggleTaskCompletion,
+                                    onOpenTaskDetail = { editingTaskItem = it },
+                                    onSnoozeTaskTomorrow = {
+                                        taskViewModel.snoozeTaskToDate(it, LocalDate.now().plusDays(1).toEpochDay())
+                                    },
+                                    onStartFocusForTask = { task ->
+                                        focusViewModel.setContextSelection(task.courseId, task.id)
+                                        navigateTopLevel(ScholarRoute.Focus(task.id, task.courseId ?: -1L))
+                                    },
+                                    onDeleteTask = taskViewModel::deleteTask,
+                                    bulkActions = taskBulkActions,
+                                    onSelectionModeChanged = { isBulkSelectionActive = it },
                                 )
                             }
 
@@ -622,6 +884,8 @@ fun ScholarAppShell(
                                         navigateTopLevel(ScholarRoute.Focus(task.id, task.courseId ?: -1L))
                                     },
                                     onDeleteTask = taskViewModel::deleteTask,
+                                    bulkActions = taskBulkActions,
+                                    onSelectionModeChanged = { isBulkSelectionActive = it },
                                 )
                             }
 
@@ -647,9 +911,7 @@ fun ScholarAppShell(
                                 val examsState by examsVm.uiState.collectAsStateWithLifecycle()
                                 ExamsScreen(
                                     state = examsState,
-                                    onSaveExam = { cid, title, type, date, start, dur, loc, weight, scope ->
-                                        examsVm.saveExam(0L, cid, title, type, date, start, dur, loc, weight, scope)
-                                    },
+                                    onSaveExam = examsVm::saveExam,
                                     onDeleteExam = examsVm::deleteExam,
                                     onPreviewStudyPlan = examsVm::previewStudyPlan,
                                     onCommitStudyPlan = examsVm::commitStudyPlan,
@@ -670,22 +932,26 @@ fun ScholarAppShell(
                                 val settingsState by settingsVm.uiState.collectAsStateWithLifecycle()
                                 SettingsScreen(
                                     state = settingsState,
+                                    onBack = { navController.popBackStack() },
                                     cloudUserEmail = currentUser?.email ?: currentUser?.displayName,
                                     isCloudSignedIn = currentUser != null,
                                     onOpenCloudSync = { navigateTopLevel(ScholarRoute.CloudSync) },
                                     onSetThemeMode = settingsVm::setThemeMode,
                                     onSetAccentPreset = settingsVm::setAccentPreset,
-                                    onSetDynamicColor = settingsVm::setDynamicColor,
                                     onSetDensity = settingsVm::setDensity,
+                                    onSetReducedMotion = settingsVm::setReducedMotion,
+                                    onSetReducedTransparency = settingsVm::setReducedTransparency,
+                                    onSetEnhancedContrast = settingsVm::setEnhancedContrast,
                                     onSetGradingScale = settingsVm::setGradingScale,
                                     onSetAttendanceTarget = settingsVm::setAttendanceTarget,
+                                    onSetAttendanceMinimum = settingsVm::setAttendanceMinimum,
                                     onSetFocusDurations = settingsVm::setFocusDurations,
                                     onSetRemindersEnabled = settingsVm::setRemindersEnabled,
                                     onSetDailyDigest = settingsVm::setDailyDigestEnabled,
-                                    onLoadSampleSemester = settingsVm::loadSampleSemester,
                                     onClearAllData = settingsVm::clearAllData,
                                     onExportBackup = settingsVm::exportBackupToUri,
                                     onImportBackup = settingsVm::importBackupFromUri,
+                                    onClearMessage = settingsVm::clearMessage,
                                 )
                             }
 
@@ -711,6 +977,14 @@ fun ScholarAppShell(
                                             },
                                         )
                                     }
+                                }
+                            }
+
+                            if (BuildConfig.DEBUG) {
+                                composable<ScholarRoute.DesignShowcase> {
+                                    DesignSystemShowcaseScreen(
+                                        onBack = { navController.popBackStack() },
+                                    )
                                 }
                             }
                         }

@@ -57,6 +57,9 @@ interface ScholarDao {
     @Query("SELECT * FROM class_slots WHERE courseId = :courseId ORDER BY dayOfWeek ASC, startMinuteOfDay ASC")
     fun observeSlotsForCourse(courseId: Long): Flow<List<ClassSlotEntity>>
 
+    @Query("SELECT * FROM class_slots WHERE courseId = :courseId ORDER BY dayOfWeek ASC, startMinuteOfDay ASC")
+    suspend fun getSlotsForCourseSnapshot(courseId: Long): List<ClassSlotEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertClassSlot(slot: ClassSlotEntity): Long
 
@@ -76,7 +79,15 @@ interface ScholarDao {
     @Query("SELECT * FROM attendance_records WHERE courseId = :courseId ORDER BY dateEpochDay DESC, updatedAtMillis DESC")
     fun observeAttendanceForCourse(courseId: Long): Flow<List<AttendanceRecordEntity>>
 
-    @Query("SELECT * FROM attendance_records WHERE courseId = :courseId AND dateEpochDay = :dateEpochDay AND (:slotId IS NULL OR slotId = :slotId) LIMIT 1")
+    @Query(
+        """
+        SELECT * FROM attendance_records
+        WHERE courseId = :courseId
+          AND dateEpochDay = :dateEpochDay
+          AND ((:slotId IS NULL AND slotId IS NULL) OR slotId = :slotId)
+        LIMIT 1
+        """,
+    )
     suspend fun findAttendanceRecord(courseId: Long, dateEpochDay: Long, slotId: Long?): AttendanceRecordEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -161,6 +172,9 @@ interface ScholarDao {
     @Update
     suspend fun updateSyllabusTopic(topic: SyllabusTopicEntity)
 
+    @Query("SELECT * FROM syllabus_topics WHERE id = :id LIMIT 1")
+    suspend fun getSyllabusTopicById(id: Long): SyllabusTopicEntity?
+
     @Query("DELETE FROM syllabus_topics WHERE id = :id")
     suspend fun deleteSyllabusTopic(id: Long)
 
@@ -199,6 +213,9 @@ interface ScholarDao {
     // Focus Sessions
     @Query("SELECT * FROM focus_sessions ORDER BY completedAtMillis DESC")
     fun observeAllFocusSessions(): Flow<List<FocusSessionEntity>>
+
+    @Query("SELECT * FROM focus_sessions WHERE courseId = :courseId ORDER BY completedAtMillis DESC")
+    fun observeFocusSessionsForCourse(courseId: Long): Flow<List<FocusSessionEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertFocusSession(session: FocusSessionEntity): Long

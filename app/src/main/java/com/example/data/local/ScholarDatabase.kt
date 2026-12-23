@@ -4,6 +4,8 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 class ScholarTypeConverters {
     @TypeConverter fun fromSessionType(v: SessionType): String = v.name
@@ -50,10 +52,38 @@ class ScholarTypeConverters {
         AssessmentItemEntity::class,
         FocusSessionEntity::class,
     ],
-    version = 1,
+    version = 4,
     exportSchema = false,
 )
 @TypeConverters(ScholarTypeConverters::class)
 abstract class ScholarDatabase : RoomDatabase() {
     abstract fun scholarDao(): ScholarDao
+
+    companion object {
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE courses ADD COLUMN attendanceMinimumPercent INTEGER NOT NULL DEFAULT 60",
+                )
+            }
+        }
+
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE syllabus_topics ADD COLUMN lastStudiedEpochDay INTEGER")
+                db.execSQL("ALTER TABLE syllabus_topics ADD COLUMN nextRevisionEpochDay INTEGER")
+                db.execSQL("ALTER TABLE syllabus_topics ADD COLUMN actualMinutesStudied INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE syllabus_topics ADD COLUMN linkedExamId INTEGER")
+                db.execSQL("ALTER TABLE assessments ADD COLUMN examId INTEGER")
+                db.execSQL("ALTER TABLE focus_sessions ADD COLUMN syllabusTopicId INTEGER")
+            }
+        }
+
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE exams ADD COLUMN reminderMinutesBefore INTEGER DEFAULT 1440")
+                db.execSQL("ALTER TABLE exams ADD COLUMN selectedTopicIdsCsv TEXT NOT NULL DEFAULT ''")
+            }
+        }
+    }
 }

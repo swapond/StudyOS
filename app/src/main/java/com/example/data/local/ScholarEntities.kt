@@ -58,20 +58,52 @@ enum class RecurrenceRule(val label: String) {
 }
 
 @Serializable
-enum class MasteryLevel(val label: String, val weight: Float) {
-    NOT_STARTED("Not Started", 0f),
-    NEEDS_REVIEW("Needs Review", 0.35f),
-    FAMILIAR("Familiar", 0.7f),
-    MASTERED("Mastered", 1.0f),
+enum class MasteryLevel(
+    val label: String,
+    val description: String,
+    val suggestedAction: String,
+    val weight: Float,
+) {
+    NOT_STARTED(
+        label = "Not Started",
+        description = "Topic has not been studied",
+        suggestedAction = "Start Learning",
+        weight = 0f,
+    ),
+    LEARNING(
+        label = "Learning",
+        description = "Currently studying the topic",
+        suggestedAction = "Continue Studying",
+        weight = 0.25f,
+    ),
+    FAMILIAR(
+        label = "Familiar",
+        description = "Understood but requires practice",
+        suggestedAction = "Practice",
+        weight = 0.70f,
+    ),
+    NEEDS_REVIEW(
+        label = "Needs Review",
+        description = "Previously studied but requires revision",
+        suggestedAction = "Schedule Revision",
+        weight = 0.40f,
+    ),
+    MASTERED(
+        label = "Mastered",
+        description = "Can explain and apply independently",
+        suggestedAction = "Review",
+        weight = 1.0f,
+    ),
 }
 
 @Serializable
 enum class ExamType(val label: String) {
+    CLASS_TEST("Class Test (CT)"),
+    QUIZ("Quiz"),
     MIDTERM("Midterm"),
     FINAL("Final"),
-    QUIZ("Quiz"),
     PRACTICAL("Practical"),
-    VIVA("Viva / Oral"),
+    VIVA("Viva"),
 }
 
 @Serializable
@@ -123,6 +155,7 @@ data class CourseEntity(
     val room: String = "",
     val credits: Float = 3.0f,
     val colorKey: String = "indigo",
+    val attendanceMinimumPercent: Int = 60,
     val attendanceTargetPercent: Int = 75,
     val targetGradePoint: Float = 3.7f,
     val isArchived: Boolean = false,
@@ -261,6 +294,10 @@ data class SyllabusTopicEntity(
     val masteryLevel: MasteryLevel = MasteryLevel.NOT_STARTED,
     val estimatedMinutes: Int = 45,
     val notes: String = "",
+    val lastStudiedEpochDay: Long? = null,
+    val nextRevisionEpochDay: Long? = null,
+    val actualMinutesStudied: Int = 0,
+    val linkedExamId: Long? = null,
 )
 
 @Serializable
@@ -285,11 +322,18 @@ data class ExamEntity(
     val startMinuteOfDay: Int = 9 * 60,
     val durationMinutes: Int = 120,
     val location: String = "",
-    val weightPercent: Float = 25f,
+    val weightPercent: Float = 0f,
     val maxScore: Float = 100f,
     val earnedScore: Float? = null,
     val syllabusScope: String = "",
-)
+    val reminderMinutesBefore: Int? = 1440,
+    val selectedTopicIdsCsv: String = "",
+) {
+    fun selectedTopicIds(): Set<Long> = selectedTopicIdsCsv
+        .split(",")
+        .mapNotNull { it.trim().toLongOrNull() }
+        .toSet()
+}
 
 @Serializable
 @Entity(
@@ -313,6 +357,7 @@ data class AssessmentItemEntity(
     val maxScore: Float = 100f,
     val earnedScore: Float? = null,
     val isCompleted: Boolean = false,
+    val examId: Long? = null,
 )
 
 @Serializable
@@ -342,4 +387,5 @@ data class FocusSessionEntity(
     val mode: FocusMode = FocusMode.POMODORO,
     val startedAtMillis: Long,
     val completedAtMillis: Long,
+    val syllabusTopicId: Long? = null,
 )

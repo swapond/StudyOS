@@ -32,7 +32,13 @@ object AppModule {
             context,
             ScholarDatabase::class.java,
             "scholar_os.db",
-        ).fallbackToDestructiveMigration(dropAllTables = true).build()
+        ).addMigrations(
+            ScholarDatabase.MIGRATION_1_2,
+            ScholarDatabase.MIGRATION_2_3,
+            ScholarDatabase.MIGRATION_3_4,
+        )
+            .fallbackToDestructiveMigration(dropAllTables = true)
+            .build()
     }
 
     @Provides

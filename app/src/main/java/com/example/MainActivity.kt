@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.core.designsystem.tokens.GlassAccessibilityConfig
 import com.example.data.preferences.UserPreferences
 import com.example.data.preferences.UserPreferencesRepository
 import com.example.ui.ScholarAppShell
@@ -30,8 +31,13 @@ class MainActivity : ComponentActivity() {
             ScholarOsTheme(
                 themeMode = prefs.themeMode,
                 accentPreset = prefs.accentPreset,
-                useDynamicColor = prefs.useDynamicColor,
                 displayDensity = prefs.displayDensity,
+                glassConfig = GlassAccessibilityConfig(
+                    qualityMode = com.example.core.designsystem.tokens.GlassQualityMode.AUTO,
+                    reducedMotion = prefs.reducedMotion,
+                    reducedTransparency = prefs.reducedTransparency,
+                    enhancedContrast = prefs.enhancedContrast,
+                ),
             ) {
                 ScholarAppShell(openQuickAddInitially = openQuickAdd)
             }

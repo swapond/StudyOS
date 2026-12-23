@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.core.designsystem.tokens.GlassQualityMode
 import com.example.data.preferences.GradingScale
 import com.example.data.preferences.UserPreferences
 import com.example.data.preferences.UserPreferencesRepository
@@ -58,8 +59,23 @@ class SettingsViewModel @Inject constructor(
     fun setAccentPreset(preset: AccentPreset) = viewModelScope.launch { prefsRepo.setAccentPreset(preset) }
     fun setDynamicColor(enabled: Boolean) = viewModelScope.launch { prefsRepo.setUseDynamicColor(enabled) }
     fun setDensity(density: DisplayDensity) = viewModelScope.launch { prefsRepo.setDisplayDensity(density) }
+    fun setGlassQuality(mode: GlassQualityMode) = viewModelScope.launch { prefsRepo.setGlassQuality(mode) }
+    fun setReducedMotion(enabled: Boolean) = viewModelScope.launch { prefsRepo.setReducedMotion(enabled) }
+    fun setReducedTransparency(enabled: Boolean) = viewModelScope.launch { prefsRepo.setReducedTransparency(enabled) }
+    fun setEnhancedContrast(enabled: Boolean) = viewModelScope.launch { prefsRepo.setEnhancedContrast(enabled) }
     fun setGradingScale(scale: GradingScale) = viewModelScope.launch { prefsRepo.setGradingScale(scale) }
-    fun setAttendanceTarget(pct: Int) = viewModelScope.launch { prefsRepo.setDefaultAttendanceTarget(pct) }
+    fun setAttendanceMinimum(pct: Int) = viewModelScope.launch {
+        val safeMin = pct.coerceIn(30, 95)
+        prefsRepo.setDefaultMinimumAttendance(safeMin)
+        if (uiState.value.preferences.defaultAttendanceTarget < safeMin) {
+            prefsRepo.setDefaultAttendanceTarget(safeMin)
+        }
+    }
+
+    fun setAttendanceTarget(pct: Int) = viewModelScope.launch {
+        val min = uiState.value.preferences.defaultMinimumAttendance
+        prefsRepo.setDefaultAttendanceTarget(pct.coerceIn(min, 99))
+    }
 
     fun setFocusDurations(pomodoro: Int, breakMin: Int, deepWork: Int) = viewModelScope.launch {
         prefsRepo.setFocusDurations(pomodoro, breakMin, deepWork)

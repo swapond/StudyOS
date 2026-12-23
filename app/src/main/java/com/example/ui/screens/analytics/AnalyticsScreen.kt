@@ -1,6 +1,7 @@
 package com.example.ui.screens.analytics
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,7 +11,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -24,8 +27,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.domain.AttendanceHealth
+import com.example.core.designsystem.components.ScholarProgressRing
+import com.example.domain.AttendanceAlertLevel
+import com.example.domain.CriticalAlertEvaluator
 import com.example.ui.components.CourseTagChip
 import com.example.ui.components.ScholarCard
 import com.example.ui.components.ScholarEmptyState
@@ -44,15 +50,28 @@ fun AnalyticsScreen(
     val primaryColor = MaterialTheme.colorScheme.primary
     val trackColor = semantic.divider
 
-    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+        contentAlignment = Alignment.TopCenter,
+    ) {
         LazyColumn(
-            modifier = Modifier.widthIn(max = 760.dp).fillMaxSize(),
-            contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 96.dp),
+            modifier = Modifier
+                .widthIn(max = 760.dp)
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 66.dp, bottom = 132.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Column {
-                    Text("Academic Analytics", style = MaterialTheme.typography.headlineSmall)
+                Column(modifier = Modifier.padding(horizontal = 2.dp)) {
+                    Text(
+                        text = "Academic Analytics",
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
                     Text(
                         "GPA projection, weekly study focus, and attendance health.",
                         style = MaterialTheme.typography.bodyMedium,
@@ -148,11 +167,24 @@ fun AnalyticsScreen(
                     Text("Course Breakdown", style = MaterialTheme.typography.titleMedium)
                 }
                 items(state.courseRows, key = { it.course.id }) { row ->
-                    val attColor = when (row.attendance.health) {
-                        AttendanceHealth.SAFE -> semantic.success
-                        AttendanceHealth.CAUTION -> semantic.warning
-                        AttendanceHealth.CRITICAL -> semantic.critical
-                        AttendanceHealth.NO_DATA -> semantic.secondaryText
+                    val alertLevel = CriticalAlertEvaluator.attendanceAlertLevel(row.attendance)
+                    val attRingColor = when (alertLevel) {
+                        AttendanceAlertLevel.CRITICAL -> semantic.critical
+                        AttendanceAlertLevel.IMMINENT -> semantic.warning
+                        AttendanceAlertLevel.NONE -> if (row.attendance.countedTotal == 0) {
+                            semantic.secondaryText
+                        } else {
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f)
+                        }
+                    }
+                    val attTextColor = when (alertLevel) {
+                        AttendanceAlertLevel.CRITICAL -> semantic.critical
+                        AttendanceAlertLevel.IMMINENT -> semantic.warning
+                        AttendanceAlertLevel.NONE -> if (row.attendance.countedTotal == 0) {
+                            semantic.secondaryText
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        }
                     }
                     ScholarCard(onClick = { onOpenCourse(row.course.id) }) {
                         Row(
@@ -160,22 +192,38 @@ fun AnalyticsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            CourseTagChip(
-                                code = row.course.code,
-                                color = CourseColor.fromKey(row.course.colorKey).resolve(semantic.isDark),
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                StatusPill(text = "${row.attendance.currentPercent.toInt()}% Att.", color = attColor)
-                                StatusPill(text = "Grade: ${row.gradeSummary.letterGrade}", color = primaryColor)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    CourseTagChip(
+                                        code = row.course.code,
+                                        color = CourseColor.fromKey(row.course.colorKey).resolve(semantic.isDark),
+                                    )
+                                    StatusPill(text = "Grade: ${row.gradeSummary.letterGrade}", color = primaryColor)
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(row.course.name, style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    text = "${row.focusMinutes}m focused · ${row.attendance.countedTotal} classes logged",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = semantic.secondaryText,
+                                )
+                            }
+                            ScholarProgressRing(
+                                progress = if (row.attendance.countedTotal == 0) 0f else (row.attendance.currentPercent / 100f),
+                                size = 50.dp,
+                                strokeWidth = 4.5.dp,
+                                progressColor = attRingColor,
+                            ) {
+                                Text(
+                                    text = if (row.attendance.countedTotal == 0) "—" else "${row.attendance.currentPercent.toInt()}%",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = attTextColor,
+                                )
                             }
                         }
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(row.course.name, style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            text = "${row.focusMinutes}m focused · ${row.attendance.guidanceText}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = semantic.secondaryText,
-                        )
                     }
                 }
             }

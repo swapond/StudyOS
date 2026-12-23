@@ -1,6 +1,8 @@
 package com.example.ui.screens.tasks
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,7 +14,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -22,15 +26,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Inbox
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.ViewKanban
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +42,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.example.core.designsystem.components.GlassSearchBar
+import com.example.core.designsystem.components.ScholarFilterPill
+import com.example.core.designsystem.components.ScholarGroupedCard
 import com.example.data.local.TaskEntity
 import com.example.data.local.TaskPriority
 import com.example.data.local.TaskStatus
@@ -49,8 +54,11 @@ import com.example.ui.components.ScholarCard
 import com.example.ui.components.ScholarEmptyState
 import com.example.ui.components.ScholarSectionHeader
 import com.example.ui.components.StatusPill
+import com.example.ui.components.TaskBulkActionBar
+import com.example.ui.components.TaskBulkActions
 import com.example.ui.components.TaskCompletionCircle
 import com.example.ui.components.TaskRowItem
+import com.example.ui.components.TaskSelectionHeader
 import com.example.ui.navigation.SmartListKind
 import com.example.ui.theme.LocalScholarColors
 import com.example.ui.viewmodel.TaskDashboardState
@@ -65,12 +73,16 @@ fun SmartListScreen(
     onSnoozeTaskTomorrow: (TaskEntity) -> Unit,
     onStartFocusForTask: (TaskEntity) -> Unit,
     onDeleteTask: (Long) -> Unit,
+    bulkActions: TaskBulkActions? = null,
+    onSelectionModeChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val todayEpoch = remember { LocalDate.now().toEpochDay() }
-    var searchQuery by remember { mutableStateOf("") }
-    var selectedCourseId by remember { mutableStateOf<Long?>(null) }
-    var includeDone by remember { mutableStateOf(kind == SmartListKind.ALL_TASKS) }
+    var searchQuery by remember(kind) { mutableStateOf("") }
+    var selectedCourseId by remember(kind) { mutableStateOf<Long?>(null) }
+    var includeDone by remember(kind) { mutableStateOf(kind == SmartListKind.ALL_TASKS) }
+    var selectionMode by remember(kind) { mutableStateOf(false) }
+    var selectedTaskIds by remember(kind) { mutableStateOf(setOf<Long>()) }
 
     val filteredTasks = remember(state.allTasks, kind, searchQuery, selectedCourseId, includeDone, todayEpoch) {
         state.allTasks.filter { item ->
@@ -88,45 +100,129 @@ fun SmartListScreen(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    val filteredIds = remember(filteredTasks) { filteredTasks.map { it.task.id }.toSet() }
+    val allSelectedAreDone = remember(selectedTaskIds, filteredTasks) {
+        selectedTaskIds.isNotEmpty() && filteredTasks
+            .filter { it.task.id in selectedTaskIds }
+            .all { it.task.status == TaskStatus.DONE }
+    }
+
+    LaunchedEffect(filteredIds) {
+        if (selectedTaskIds.isNotEmpty()) {
+            val pruned = selectedTaskIds.intersect(filteredIds)
+            if (pruned != selectedTaskIds) {
+                selectedTaskIds = pruned
+                if (pruned.isEmpty()) selectionMode = false
+            }
+        }
+    }
+
+    LaunchedEffect(selectionMode) {
+        onSelectionModeChanged(selectionMode)
+    }
+    DisposableEffect(kind) {
+        onDispose { onSelectionModeChanged(false) }
+    }
+
+    BackHandler(enabled = selectionMode) {
+        selectionMode = false
+        selectedTaskIds = emptySet()
+    }
+
+    fun toggleSelect(taskId: Long) {
+        selectedTaskIds = if (taskId in selectedTaskIds) {
+            selectedTaskIds - taskId
+        } else {
+            selectedTaskIds + taskId
+        }
+    }
+
+    fun startSelection(taskId: Long) {
+        selectionMode = true
+        selectedTaskIds = selectedTaskIds + taskId
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+        contentAlignment = Alignment.TopCenter,
+    ) {
         LazyColumn(
-            modifier = Modifier.widthIn(max = 720.dp).fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 96.dp),
+            modifier = Modifier
+                .widthIn(max = 720.dp)
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
+            contentPadding = PaddingValues(top = 66.dp, bottom = if (selectionMode) 176.dp else 132.dp),
         ) {
             item {
-                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                    Text(kind.title, style = MaterialTheme.typography.headlineSmall)
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = kind.title,
+                            style = MaterialTheme.typography.headlineLarge,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.testTag("smart_list_title"),
+                        )
+                        if (bulkActions != null && filteredTasks.isNotEmpty()) {
+                            ScholarFilterPill(
+                                label = if (selectionMode) "Cancel" else "Select",
+                                selected = selectionMode,
+                                onClick = {
+                                    selectionMode = !selectionMode
+                                    if (!selectionMode) selectedTaskIds = emptySet()
+                                },
+                                modifier = Modifier.testTag("toggle_select_mode_button"),
+                            )
+                        }
+                    }
+                    if (selectionMode) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        TaskSelectionHeader(
+                            selectedCount = selectedTaskIds.size,
+                            totalCount = filteredIds.size,
+                            onSelectAll = { selectedTaskIds = filteredIds },
+                            onClearSelection = { selectedTaskIds = emptySet() },
+                            onExitSelectionMode = {
+                                selectionMode = false
+                                selectedTaskIds = emptySet()
+                            },
+                        )
+                    }
                     Spacer(modifier = Modifier.height(10.dp))
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        placeholder = { Text("Search tasks or notes") },
-                        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth().testTag("smart_list_search"),
+                    GlassSearchBar(
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
+                        placeholder = "Search tasks or notes...",
+                        inputTestTag = "smart_list_search",
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         if (kind == SmartListKind.ALL_TASKS) {
-                            FilterChip(
+                            ScholarFilterPill(
+                                label = "Show Completed",
                                 selected = includeDone,
                                 onClick = { includeDone = !includeDone },
-                                label = { Text("Show Completed") },
                             )
                         }
-                        FilterChip(
+                        ScholarFilterPill(
+                            label = "All Courses",
                             selected = selectedCourseId == null,
                             onClick = { selectedCourseId = null },
-                            label = { Text("All Courses") },
                         )
                         state.courses.forEach { c ->
-                            FilterChip(
+                            ScholarFilterPill(
+                                label = c.code,
                                 selected = selectedCourseId == c.id,
                                 onClick = { selectedCourseId = if (selectedCourseId == c.id) null else c.id },
-                                label = { Text(c.code) },
                             )
                         }
                     }
@@ -148,34 +244,75 @@ fun SmartListScreen(
                         ScholarSectionHeader(
                             title = formatEpochDayFull(epochDay),
                             trailing = "${dayTasks.size}",
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
                         )
                     }
-                    items(dayTasks, key = { "n7_${it.task.id}" }) { item ->
-                        TaskRowItem(
-                            item = item,
-                            course = item.task.courseId?.let { state.coursesById[it] },
-                            onToggleComplete = { onToggleTask(item.task) },
-                            onClick = { onOpenTaskDetail(item) },
-                            onSnoozeTomorrow = { onSnoozeTaskTomorrow(item.task) },
-                            onStartFocus = { onStartFocusForTask(item.task) },
-                            onDelete = { onDeleteTask(item.task.id) },
-                        )
+                    item(key = "grp_$epochDay") {
+                        ScholarGroupedCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                            dayTasks.forEachIndexed { idx, item ->
+                                TaskRowItem(
+                                    item = item,
+                                    course = item.task.courseId?.let { state.coursesById[it] },
+                                    onToggleComplete = { onToggleTask(item.task) },
+                                    onClick = { onOpenTaskDetail(item) },
+                                    onSnoozeTomorrow = { onSnoozeTaskTomorrow(item.task) },
+                                    onStartFocus = { onStartFocusForTask(item.task) },
+                                    onDelete = { onDeleteTask(item.task.id) },
+                                    showDivider = idx < dayTasks.lastIndex,
+                                    selectionMode = selectionMode,
+                                    isSelected = item.task.id in selectedTaskIds,
+                                    onToggleSelect = { toggleSelect(item.task.id) },
+                                    onLongClick = if (bulkActions != null) {
+                                        { startSelection(item.task.id) }
+                                    } else {
+                                        null
+                                    },
+                                )
+                            }
+                        }
                     }
                 }
             } else {
-                items(filteredTasks, key = { "sl_${it.task.id}" }) { item ->
-                    TaskRowItem(
-                        item = item,
-                        course = item.task.courseId?.let { state.coursesById[it] },
-                        onToggleComplete = { onToggleTask(item.task) },
-                        onClick = { onOpenTaskDetail(item) },
-                        onSnoozeTomorrow = { onSnoozeTaskTomorrow(item.task) },
-                        onStartFocus = { onStartFocusForTask(item.task) },
-                        onDelete = { onDeleteTask(item.task.id) },
-                    )
+                item(key = "smart_list_group") {
+                    ScholarGroupedCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                        filteredTasks.forEachIndexed { idx, item ->
+                            TaskRowItem(
+                                item = item,
+                                course = item.task.courseId?.let { state.coursesById[it] },
+                                onToggleComplete = { onToggleTask(item.task) },
+                                onClick = { onOpenTaskDetail(item) },
+                                onSnoozeTomorrow = { onSnoozeTaskTomorrow(item.task) },
+                                onStartFocus = { onStartFocusForTask(item.task) },
+                                onDelete = { onDeleteTask(item.task.id) },
+                                showDivider = idx < filteredTasks.lastIndex,
+                                selectionMode = selectionMode,
+                                isSelected = item.task.id in selectedTaskIds,
+                                onToggleSelect = { toggleSelect(item.task.id) },
+                                onLongClick = if (bulkActions != null) {
+                                    { startSelection(item.task.id) }
+                                } else {
+                                    null
+                                },
+                            )
+                        }
+                    }
                 }
             }
+        }
+
+        if (bulkActions != null) {
+            TaskBulkActionBar(
+                visible = selectionMode,
+                selectedIds = selectedTaskIds,
+                allSelectedAreDone = allSelectedAreDone,
+                courses = state.courses,
+                actions = bulkActions,
+                onActionComplete = {
+                    selectionMode = false
+                    selectedTaskIds = emptySet()
+                },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
         }
     }
 }
@@ -200,15 +337,28 @@ fun EisenhowerMatrixScreen(
         MatrixQuadrantSpec("Defer / Optional", "Low Priority", false, false, semantic.secondaryText),
     )
 
-    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+        contentAlignment = Alignment.TopCenter,
+    ) {
         LazyColumn(
-            modifier = Modifier.widthIn(max = 760.dp).fillMaxSize(),
-            contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 96.dp),
+            modifier = Modifier
+                .widthIn(max = 760.dp)
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 66.dp, bottom = 132.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Column {
-                    Text("Eisenhower Priority Matrix", style = MaterialTheme.typography.headlineSmall)
+                Column(modifier = Modifier.padding(horizontal = 2.dp)) {
+                    Text(
+                        text = "Priority Matrix",
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
                     Text(
                         "Prioritize academic work by urgency and long-term impact.",
                         style = MaterialTheme.typography.bodyMedium,
@@ -296,10 +446,17 @@ fun KanbanBoardScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(top = 12.dp),
+            .background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(top = 66.dp),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-            Text("Task Board", style = MaterialTheme.typography.headlineSmall)
+        Column(modifier = Modifier.padding(horizontal = 18.dp)) {
+            Text(
+                text = "Task Board",
+                style = MaterialTheme.typography.headlineLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
             Text(
                 "Track coursework across To Do, In Progress, and Done.",
                 style = MaterialTheme.typography.bodyMedium,
@@ -328,10 +485,10 @@ fun KanbanBoardScreen(
                         modifier = Modifier
                             .width(292.dp)
                             .fillMaxHeight()
-                            .padding(bottom = 84.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-                        border = BorderStroke(1.dp, semantic.divider),
+                            .padding(bottom = 112.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        color = semantic.neutralControlSurface.copy(alpha = 0.65f),
+                        border = BorderStroke(0.75.dp, semantic.divider),
                     ) {
                         LazyColumn(
                             contentPadding = PaddingValues(12.dp),

@@ -23,7 +23,24 @@ val InterFontFamily = FontFamily(
 )
 
 val ScholarTypography = Typography(
-    // Major numerical indicators (GPA, Timer, Attendance %)
+    // Timer & hero numeric readout: 54sp tabular bold
+    displayLarge = TextStyle(
+        fontFamily = PlusJakartaSansFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 54.sp,
+        lineHeight = 60.sp,
+        letterSpacing = (-1.5).sp,
+        fontFeatureSettings = "tnum",
+    ),
+    // Large screen title (e.g. Today, Calendar, Focus): 34sp Bold
+    headlineLarge = TextStyle(
+        fontFamily = PlusJakartaSansFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 34.sp,
+        lineHeight = 40.sp,
+        letterSpacing = (-0.6).sp,
+    ),
+    // Major numerical indicators (GPA, Attendance %, Study Hours)
     displayMedium = TextStyle(
         fontFamily = PlusJakartaSansFamily,
         fontWeight = FontWeight.SemiBold,
@@ -34,45 +51,45 @@ val ScholarTypography = Typography(
     ),
     displaySmall = TextStyle(
         fontFamily = PlusJakartaSansFamily,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         fontSize = 28.sp,
         lineHeight = 34.sp,
-        letterSpacing = (-0.3).sp,
+        letterSpacing = (-0.4).sp,
         fontFeatureSettings = "tnum",
     ),
-    // Screen title: 24sp, semibold
+    // Compact screen title: 26sp SemiBold
     headlineSmall = TextStyle(
         fontFamily = PlusJakartaSansFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 24.sp,
-        lineHeight = 30.sp,
-        letterSpacing = (-0.25).sp,
+        fontSize = 26.sp,
+        lineHeight = 32.sp,
+        letterSpacing = (-0.35).sp,
     ),
-    // Modal / Card header
+    // Modal / Sheet title: 20sp SemiBold
     titleLarge = TextStyle(
         fontFamily = PlusJakartaSansFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 20.sp,
         lineHeight = 26.sp,
-        letterSpacing = (-0.15).sp,
+        letterSpacing = (-0.2).sp,
     ),
-    // Section title: 16sp, semibold
+    // Section header: 17sp SemiBold
     titleMedium = TextStyle(
         fontFamily = PlusJakartaSansFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 16.sp,
+        fontSize = 17.sp,
         lineHeight = 22.sp,
-        letterSpacing = 0.sp,
+        letterSpacing = (-0.1).sp,
     ),
-    // Compact task title / subhead: 15sp, medium
+    // Compact row title / subhead: 15.5sp Medium
     titleSmall = TextStyle(
         fontFamily = InterFontFamily,
         fontWeight = FontWeight.Medium,
-        fontSize = 15.sp,
-        lineHeight = 20.sp,
+        fontSize = 15.5.sp,
+        lineHeight = 21.sp,
         letterSpacing = 0.sp,
     ),
-    // Primary body / task title: 15.5sp
+    // Primary body / task title: 15.5sp Regular
     bodyLarge = TextStyle(
         fontFamily = InterFontFamily,
         fontWeight = FontWeight.Normal,
@@ -80,41 +97,41 @@ val ScholarTypography = Typography(
         lineHeight = 22.sp,
         letterSpacing = 0.sp,
     ),
-    // Secondary information: 13sp
+    // Secondary information: 13.5sp Regular
     bodyMedium = TextStyle(
         fontFamily = InterFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 13.sp,
-        lineHeight = 18.sp,
-        letterSpacing = 0.1.sp,
+        fontSize = 13.5.sp,
+        lineHeight = 19.sp,
+        letterSpacing = 0.05.sp,
     ),
-    // Metadata / chips: 12sp
+    // Metadata / chips / captions: 12sp
     bodySmall = TextStyle(
         fontFamily = InterFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         lineHeight = 16.sp,
-        letterSpacing = 0.15.sp,
+        letterSpacing = 0.1.sp,
     ),
     labelLarge = TextStyle(
         fontFamily = InterFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 14.sp,
-        lineHeight = 18.sp,
-        letterSpacing = 0.1.sp,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 15.sp,
+        lineHeight = 20.sp,
+        letterSpacing = 0.sp,
     ),
     labelMedium = TextStyle(
         fontFamily = InterFontFamily,
         fontWeight = FontWeight.Medium,
-        fontSize = 12.sp,
+        fontSize = 12.5.sp,
         lineHeight = 16.sp,
-        letterSpacing = 0.25.sp,
+        letterSpacing = 0.15.sp,
     ),
     labelSmall = TextStyle(
         fontFamily = InterFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
         lineHeight = 14.sp,
-        letterSpacing = 0.3.sp,
+        letterSpacing = 0.2.sp,
     ),
 )

@@ -1,0 +1,37 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Top clipboard clip -->
+    <path
+        android:pathData="M10,3H14A1,1 0,0 1,15 4V5.5A1,1 0,0 1,14 6.5H10A1,1 0,0 1,9 5.5V4A1,1 0,0 1,10 3Z"
+        android:strokeWidth="2"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- Clipboard body joining the clip edges -->
+    <path
+        android:pathData="M15,4.75H17A2,2 0,0 1,19 6.75V18.25A2,2 0,0 1,17 20.25H7A2,2 0,0 1,5 18.25V6.75A2,2 0,0 1,7 4.75H9"
+        android:strokeWidth="2"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- Three list bullet dots -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M8.6,9.2A1,1 0,1 1,8.599 9.2Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M8.6,12.4A1,1 0,1 1,8.599 12.4Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M8.6,15.6A1,1 0,1 1,8.599 15.6Z" />
+    <!-- Three aligned horizontal list lines -->
+    <path
+        android:pathData="M12,10.2H15.35M12,13.4H15.35M12,16.6H15.35"
+        android:strokeWidth="2"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

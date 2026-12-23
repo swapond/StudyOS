@@ -81,7 +81,7 @@ class SampleSemesterSeeder @Inject constructor(
                 room = "Systems Lab B14",
                 credits = 4.0f,
                 colorKey = "amber",
-                attendanceTargetPercent = 80,
+                attendanceTargetPercent = 75,
                 targetGradePoint = 3.7f,
             ),
         )
@@ -107,7 +107,7 @@ class SampleSemesterSeeder @Inject constructor(
         dao.insertClassSlots(
             listOf(
                 ClassSlotEntity(courseId = cs301, dayOfWeek = todayDow, startMinuteOfDay = 9 * 60 + 30, endMinuteOfDay = 10 * 60 + 45, sessionType = SessionType.LECTURE),
-                ClassSlotEntity(courseId = cs301, dayOfWeek = DayOfWeek.WEDNESDAY.value, startMinuteOfDay = 9 * 60 + 30, endMinuteOfDay = 10 * 60 + 45, sessionType = SessionType.LECTURE),
+                ClassSlotEntity(courseId = cs301, dayOfWeek = altDow2, startMinuteOfDay = 9 * 60 + 30, endMinuteOfDay = 10 * 60 + 45, sessionType = SessionType.LECTURE),
                 ClassSlotEntity(courseId = math240, dayOfWeek = todayDow, startMinuteOfDay = 11 * 60 + 15, endMinuteOfDay = 12 * 60 + 30, sessionType = SessionType.LECTURE),
                 ClassSlotEntity(courseId = math240, dayOfWeek = altDow1, startMinuteOfDay = 11 * 60 + 15, endMinuteOfDay = 12 * 60 + 30, sessionType = SessionType.TUTORIAL),
                 ClassSlotEntity(courseId = cs320, dayOfWeek = todayDow, startMinuteOfDay = 14 * 60, endMinuteOfDay = 15 * 60 + 30, sessionType = SessionType.LAB),
@@ -222,7 +222,7 @@ class SampleSemesterSeeder @Inject constructor(
             listOf(
                 AssessmentItemEntity(courseId = cs301, title = "Problem Set 1–3", category = AssessmentCategory.ASSIGNMENT, weightPercent = 20f, maxScore = 100f, earnedScore = 92f, isCompleted = true),
                 AssessmentItemEntity(courseId = cs301, title = "Midterm I", category = AssessmentCategory.MIDTERM, weightPercent = 25f, maxScore = 100f, earnedScore = 88f, isCompleted = true),
-                AssessmentItemEntity(courseId = cs301, title = "Midterm II", category = AssessmentCategory.MIDTERM, weightPercent = 30f, maxScore = 100f, earnedScore = null, isCompleted = false),
+                AssessmentItemEntity(courseId = cs301, title = "Midterm II", category = AssessmentCategory.MIDTERM, weightPercent = 30f, maxScore = 100f, earnedScore = null, isCompleted = false, examId = cs301MidtermId),
                 AssessmentItemEntity(courseId = math240, title = "Homework Sets", category = AssessmentCategory.ASSIGNMENT, weightPercent = 25f, maxScore = 100f, earnedScore = 86f, isCompleted = true),
                 AssessmentItemEntity(courseId = math240, title = "Midterm Exam", category = AssessmentCategory.MIDTERM, weightPercent = 35f, maxScore = 100f, earnedScore = 81f, isCompleted = true),
                 AssessmentItemEntity(courseId = cs320, title = "Shell & Scheduler Lab", category = AssessmentCategory.LAB, weightPercent = 30f, maxScore = 100f, earnedScore = 90f, isCompleted = true),

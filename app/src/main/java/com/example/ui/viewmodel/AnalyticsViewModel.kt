@@ -23,9 +23,12 @@ import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Locale
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 
 data class DailyFocusBar(
@@ -96,7 +99,11 @@ class AnalyticsViewModel @Inject constructor(
         val courseRows = courses.map { c ->
             CourseAnalyticsRow(
                 course = c,
-                attendance = AttendanceCalculator.calculate(attByCourse[c.id].orEmpty(), c.attendanceTargetPercent),
+                attendance = AttendanceCalculator.calculate(
+                    records = attByCourse[c.id].orEmpty(),
+                    targetPercent = c.attendanceTargetPercent,
+                    minimumPercent = c.attendanceMinimumPercent.coerceIn(30, c.attendanceTargetPercent),
+                ),
                 gradeSummary = GradeCalculator.calculateCourseGrade(c.id, assessByCourse[c.id].orEmpty()),
                 focusMinutes = focusByCourse[c.id].orEmpty().sumOf { it.durationMinutes },
             )
@@ -111,9 +118,11 @@ class AnalyticsViewModel @Inject constructor(
             semesterGpa = GradeCalculator.calculateSemesterGpa(courses, assessByCourse, prefs.gradingScale),
             courseRows = courseRows,
         )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = AnalyticsUiState(),
-    )
+    }.distinctUntilChanged()
+        .flowOn(Dispatchers.Default)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = AnalyticsUiState(),
+        )
 }

@@ -1,6 +1,7 @@
 package com.example
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -90,5 +91,110 @@ class ScholarUiRobolectricTest {
         }
         composeRule.onNodeWithTag("google_sign_in_button").assertIsDisplayed()
         composeRule.onNodeWithText("Sign in with Google").assertIsDisplayed()
+
+        // Navigate sequentially across Inbox, Next 7 Days, and All Tasks from the drawer
+        composeRule.onNodeWithTag("drawer_menu_button").performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            runCatching {
+                composeRule.onNodeWithTag("drawer_inbox").assertIsDisplayed()
+                true
+            }.getOrDefault(false)
+        }
+        composeRule.onNodeWithTag("drawer_inbox").performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            runCatching {
+                composeRule.onNodeWithTag("smart_list_title").assertTextEquals("Inbox")
+                true
+            }.getOrDefault(false)
+        }
+
+        composeRule.onNodeWithTag("drawer_menu_button").performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            runCatching {
+                composeRule.onNodeWithTag("drawer_next_7_days").assertIsDisplayed()
+                true
+            }.getOrDefault(false)
+        }
+        composeRule.onNodeWithTag("drawer_next_7_days").performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            runCatching {
+                composeRule.onNodeWithTag("smart_list_title").assertTextEquals("Next 7 Days")
+                true
+            }.getOrDefault(false)
+        }
+
+        composeRule.onNodeWithTag("drawer_menu_button").performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            runCatching {
+                composeRule.onNodeWithTag("drawer_all_tasks").assertIsDisplayed()
+                true
+            }.getOrDefault(false)
+        }
+        composeRule.onNodeWithTag("drawer_all_tasks").performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            runCatching {
+                composeRule.onNodeWithTag("smart_list_title").assertTextEquals("All Tasks")
+                true
+            }.getOrDefault(false)
+        }
+        composeRule.onNodeWithText("Show Completed").assertIsDisplayed()
+
+        // Multi-select & bulk management flow on All Tasks
+        composeRule.onNodeWithTag("toggle_select_mode_button").assertIsDisplayed().performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            runCatching {
+                composeRule.onNodeWithTag("task_selection_header").assertIsDisplayed()
+                true
+            }.getOrDefault(false)
+        }
+        composeRule.onNodeWithTag("bulk_select_all_button").performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            runCatching {
+                composeRule.onNodeWithTag("task_bulk_action_bar").assertIsDisplayed()
+                true
+            }.getOrDefault(false)
+        }
+        // Bulk update priority to High
+        composeRule.onNodeWithTag("bulk_priority_button").performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            runCatching {
+                composeRule.onNodeWithTag("bulk_priority_high").assertIsDisplayed()
+                true
+            }.getOrDefault(false)
+        }
+        composeRule.onNodeWithTag("bulk_priority_high").performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("Done").fetchSemanticsNodes().isEmpty()
+        }
+
+        // Re-enter selection mode, select all, and bulk reschedule to Tomorrow
+        composeRule.onNodeWithTag("toggle_select_mode_button").performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            runCatching {
+                composeRule.onNodeWithTag("bulk_select_all_button").assertIsDisplayed()
+                true
+            }.getOrDefault(false)
+        }
+        composeRule.onNodeWithTag("bulk_select_all_button").performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            runCatching {
+                composeRule.onNodeWithTag("bulk_reschedule_button").assertIsDisplayed()
+                true
+            }.getOrDefault(false)
+        }
+        composeRule.onNodeWithTag("bulk_reschedule_button").performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            runCatching {
+                composeRule.onNodeWithTag("bulk_schedule_tomorrow").assertIsDisplayed()
+                true
+            }.getOrDefault(false)
+        }
+        composeRule.onNodeWithTag("bulk_schedule_tomorrow").performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            runCatching {
+                composeRule.onNodeWithTag("toggle_select_mode_button").assertIsDisplayed()
+                true
+            }.getOrDefault(false)
+        }
     }
 }

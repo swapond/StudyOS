@@ -44,3 +44,39 @@ fun dayOfWeekShort(dayOfWeekInt: Int): String =
 
 fun dayOfWeekFull(dayOfWeekInt: Int): String =
     DayOfWeek.of(dayOfWeekInt.coerceIn(1, 7)).getDisplayName(TextStyle.FULL, Locale.getDefault())
+
+fun findNextClassLabel(
+    slots: List<com.example.data.local.ClassSlotEntity>,
+    now: java.time.LocalDateTime = java.time.LocalDateTime.now(),
+): String? {
+    val unique = deduplicateExactClassSlots(slots)
+    if (unique.isEmpty()) return null
+    val nowDow = now.dayOfWeek.value
+    val nowMinute = now.hour * 60 + now.minute
+
+    var bestDayOffset = Int.MAX_VALUE
+    var bestSlot: com.example.data.local.ClassSlotEntity? = null
+
+    for (slot in unique) {
+        if (slot.dayOfWeek !in 1..7) continue
+        var offset = (slot.dayOfWeek - nowDow + 7) % 7
+        if (offset == 0 && slot.endMinuteOfDay <= nowMinute) {
+            offset = 7
+        }
+        if (offset < bestDayOffset ||
+            (offset == bestDayOffset && bestSlot != null && slot.startMinuteOfDay < bestSlot.startMinuteOfDay)
+        ) {
+            bestDayOffset = offset
+            bestSlot = slot
+        }
+    }
+
+    val slot = bestSlot ?: return null
+    val timeRange = formatTimeRange(slot.startMinuteOfDay, slot.endMinuteOfDay)
+    val prefix = when (bestDayOffset) {
+        0 -> if (nowMinute >= slot.startMinuteOfDay) "Now" else "Today"
+        1 -> "Tomorrow"
+        else -> dayOfWeekShort(slot.dayOfWeek)
+    }
+    return "$prefix · $timeRange"
+}

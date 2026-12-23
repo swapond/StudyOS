@@ -1,378 +1,237 @@
 package com.example.ui.screens.settings
 
-import android.Manifest
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.horizontalScroll
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccessibilityNew
+import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.data.preferences.GradingScale
-import com.example.notifications.ScholarNotificationHelper
-import com.example.ui.components.ScholarCard
-import com.example.ui.components.ScholarConfirmDialog
-import com.example.ui.components.StatusPill
 import com.example.ui.theme.AccentPreset
 import com.example.ui.theme.DisplayDensity
-import com.example.ui.theme.LocalScholarColors
 import com.example.ui.theme.ThemeMode
 import com.example.ui.viewmodel.SettingsUiState
 
 @Composable
 fun SettingsScreen(
     state: SettingsUiState,
+    onBack: () -> Unit = {},
     cloudUserEmail: String? = null,
     isCloudSignedIn: Boolean = false,
     onOpenCloudSync: () -> Unit = {},
     onSetThemeMode: (ThemeMode) -> Unit,
     onSetAccentPreset: (AccentPreset) -> Unit,
-    onSetDynamicColor: (Boolean) -> Unit,
     onSetDensity: (DisplayDensity) -> Unit,
+    onSetReducedMotion: (Boolean) -> Unit = {},
+    onSetReducedTransparency: (Boolean) -> Unit = {},
+    onSetEnhancedContrast: (Boolean) -> Unit = {},
     onSetGradingScale: (GradingScale) -> Unit,
     onSetAttendanceTarget: (Int) -> Unit,
+    onSetAttendanceMinimum: (Int) -> Unit = {},
     onSetFocusDurations: (Int, Int, Int) -> Unit,
     onSetRemindersEnabled: (Boolean) -> Unit,
     onSetDailyDigest: (Boolean, Int, Int) -> Unit,
-    onLoadSampleSemester: () -> Unit,
     onClearAllData: () -> Unit,
-    onExportBackup: (android.net.Uri) -> Unit,
-    onImportBackup: (android.net.Uri) -> Unit,
+    onExportBackup: (Uri) -> Unit,
+    onImportBackup: (Uri) -> Unit,
+    onClearMessage: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
-    val semantic = LocalScholarColors.current
     val prefs = state.preferences
+    var currentPage by remember { mutableStateOf(SettingsPage.ROOT) }
+    val snackbarHostState = remember { SnackbarHostState() }
 
-    var confirmSample by remember { mutableStateOf(false) }
-    var confirmClear by remember { mutableStateOf(false) }
-
-    val notificationLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        onSetRemindersEnabled(granted)
+    // Replace persistent status banner with temporary feedback
+    LaunchedEffect(state.statusMessage) {
+        val message = state.statusMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(
+            message = message,
+            duration = SnackbarDuration.Short,
+        )
+        onClearMessage()
     }
 
-    val exportLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json"),
-    ) { uri ->
-        if (uri != null) onExportBackup(uri)
+    BackHandler(enabled = currentPage != SettingsPage.ROOT) {
+        currentPage = SettingsPage.ROOT
     }
 
-    val importLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        if (uri != null) onImportBackup(uri)
-    }
-
-    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        LazyColumn(
-            modifier = Modifier.widthIn(max = 720.dp).fillMaxSize(),
-            contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 96.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .navigationBarsPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            item {
-                Column {
-                    Text("Settings", style = MaterialTheme.typography.headlineSmall)
-                    Text(
-                        if (isCloudSignedIn) {
-                            "Offline-first workspace · Cloud sync connected"
-                        } else {
-                            "Offline-first workspace · All data stored locally on device"
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = semantic.secondaryText,
-                    )
-                    state.statusMessage?.let { msg ->
-                        Spacer(modifier = Modifier.height(6.dp))
-                        StatusPill(text = msg, color = semantic.success)
-                    }
-                }
-            }
+            SettingsTopBar(
+                title = currentPage.title,
+                onBack = {
+                    if (currentPage == SettingsPage.ROOT) onBack() else currentPage = SettingsPage.ROOT
+                },
+            )
 
-            item {
-                ScholarCard {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Firebase Cloud Sync", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                if (isCloudSignedIn) {
-                                    "Signed in as ${cloudUserEmail ?: "Google Account"}"
-                                } else {
-                                    "Back up semesters, tasks, syllabus & exams privately"
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = semantic.secondaryText,
-                            )
-                        }
-                        StatusPill(
-                            text = if (isCloudSignedIn) "Active" else "Offline",
-                            color = if (isCloudSignedIn) semantic.success else semantic.secondaryText,
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    OutlinedButton(
-                        onClick = onOpenCloudSync,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("settings_cloud_sync_button"),
-                    ) {
-                        Text(if (isCloudSignedIn) "Manage Cloud Sync" else "Connect Google Cloud Sync")
-                    }
-                }
-            }
+            Crossfade(
+                targetState = currentPage,
+                animationSpec = tween(durationMillis = if (prefs.reducedMotion) 0 else 180),
+                label = "settings_page_transition",
+                modifier = Modifier.weight(1f),
+            ) { page ->
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    when (page) {
+                        SettingsPage.ROOT -> {
+                            LazyColumn(
+                                modifier = Modifier
+                                    .widthIn(max = 720.dp)
+                                    .fillMaxSize()
+                                    .testTag("settings_root_list"),
+                                contentPadding = PaddingValues(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(18.dp),
+                            ) {
+                                item {
+                                    SettingsGroup {
+                                        SettingsNavRow(
+                                            title = "Appearance",
+                                            icon = Icons.Outlined.Palette,
+                                            value = prefs.themeMode.label,
+                                            onClick = { currentPage = SettingsPage.APPEARANCE },
+                                            modifier = Modifier.testTag("settings_nav_appearance"),
+                                        )
+                                        SettingsDivider(startIndent = 51.dp)
+                                        SettingsNavRow(
+                                            title = "Accessibility",
+                                            icon = Icons.Outlined.AccessibilityNew,
+                                            onClick = { currentPage = SettingsPage.ACCESSIBILITY },
+                                            modifier = Modifier.testTag("settings_nav_accessibility"),
+                                        )
+                                    }
+                                }
 
-            item {
-                ScholarCard {
-                    Text("Appearance", style = MaterialTheme.typography.titleMedium)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("Theme Mode", style = MaterialTheme.typography.labelMedium, color = semantic.secondaryText)
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        ThemeMode.entries.forEach { mode ->
-                            FilterChip(
-                                selected = prefs.themeMode == mode,
-                                onClick = { onSetThemeMode(mode) },
-                                label = { Text(mode.label) },
-                                modifier = Modifier.testTag("theme_${mode.name}"),
-                            )
-                        }
-                    }
+                                item {
+                                    SettingsGroup {
+                                        SettingsNavRow(
+                                            title = "Academic Preferences",
+                                            icon = Icons.Outlined.School,
+                                            onClick = { currentPage = SettingsPage.ACADEMIC },
+                                            modifier = Modifier.testTag("settings_nav_academic"),
+                                        )
+                                        SettingsDivider(startIndent = 51.dp)
+                                        SettingsNavRow(
+                                            title = "Focus",
+                                            icon = Icons.Outlined.Timer,
+                                            value = "${prefs.pomodoroFocusMinutes}/${prefs.pomodoroBreakMinutes}m",
+                                            onClick = { currentPage = SettingsPage.FOCUS },
+                                            modifier = Modifier.testTag("settings_nav_focus"),
+                                        )
+                                        SettingsDivider(startIndent = 51.dp)
+                                        SettingsNavRow(
+                                            title = "Notifications",
+                                            icon = Icons.Outlined.Notifications,
+                                            onClick = { currentPage = SettingsPage.NOTIFICATIONS },
+                                            modifier = Modifier.testTag("settings_nav_notifications"),
+                                        )
+                                    }
+                                }
 
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("Accent Color", style = MaterialTheme.typography.labelMedium, color = semantic.secondaryText)
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        AccentPreset.entries.forEach { preset ->
-                            FilterChip(
-                                selected = prefs.accentPreset == preset,
-                                onClick = { onSetAccentPreset(preset) },
-                                label = { Text(preset.displayName) },
-                            )
-                        }
-                    }
-
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("Material Dynamic Color", style = MaterialTheme.typography.bodyMedium)
-                                Text("Match Android wallpaper palette", style = MaterialTheme.typography.bodySmall, color = semantic.secondaryText)
+                                item {
+                                    SettingsGroup {
+                                        SettingsNavRow(
+                                            title = "Data & Backup",
+                                            icon = Icons.Outlined.CloudUpload,
+                                            value = if (isCloudSignedIn) "Synced" else null,
+                                            onClick = { currentPage = SettingsPage.DATA_BACKUP },
+                                            modifier = Modifier.testTag("settings_nav_data_backup"),
+                                        )
+                                    }
+                                }
                             }
-                            Switch(checked = prefs.useDynamicColor, onCheckedChange = onSetDynamicColor)
                         }
-                    }
 
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("Display Density", style = MaterialTheme.typography.labelMedium, color = semantic.secondaryText)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DisplayDensity.entries.forEach { density ->
-                            FilterChip(
-                                selected = prefs.displayDensity == density,
-                                onClick = { onSetDensity(density) },
-                                label = { Text(density.label) },
-                            )
-                        }
-                    }
-                }
-            }
-
-            item {
-                ScholarCard {
-                    Text("Academic Standards", style = MaterialTheme.typography.titleMedium)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("Grading Scale", style = MaterialTheme.typography.labelMedium, color = semantic.secondaryText)
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        GradingScale.entries.forEach { scale ->
-                            FilterChip(
-                                selected = prefs.gradingScale == scale,
-                                onClick = { onSetGradingScale(scale) },
-                                label = { Text(scale.label) },
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("Default Attendance Threshold (${prefs.defaultAttendanceTarget}%)", style = MaterialTheme.typography.labelMedium, color = semantic.secondaryText)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(70, 75, 80, 85).forEach { pct ->
-                            FilterChip(
-                                selected = prefs.defaultAttendanceTarget == pct,
-                                onClick = { onSetAttendanceTarget(pct) },
-                                label = { Text("$pct%") },
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("Focus Timer Presets", style = MaterialTheme.typography.labelMedium, color = semantic.secondaryText)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = prefs.pomodoroFocusMinutes == 25,
-                            onClick = { onSetFocusDurations(25, 5, 50) },
-                            label = { Text("Classic 25/5") },
+                        SettingsPage.APPEARANCE -> AppearanceSettingsSubpage(
+                            prefs = prefs,
+                            onSetThemeMode = onSetThemeMode,
+                            onSetAccentPreset = onSetAccentPreset,
+                            onSetDensity = onSetDensity,
                         )
-                        FilterChip(
-                            selected = prefs.pomodoroFocusMinutes == 45,
-                            onClick = { onSetFocusDurations(45, 10, 90) },
-                            label = { Text("Extended 45/10") },
-                        )
-                    }
-                }
-            }
 
-            item {
-                ScholarCard {
-                    Text("Reminders & Daily Briefing", style = MaterialTheme.typography.titleMedium)
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Task & Exam Reminders", style = MaterialTheme.typography.bodyMedium)
-                            Text("Exact alerts before deadlines", style = MaterialTheme.typography.bodySmall, color = semantic.secondaryText)
-                        }
-                        Switch(
-                            checked = prefs.remindersEnabled,
-                            onCheckedChange = { enable ->
-                                if (enable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                    !ScholarNotificationHelper.hasNotificationPermission(context)
-                                ) {
-                                    notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                } else {
-                                    onSetRemindersEnabled(enable)
-                                }
-                            },
+                        SettingsPage.ACCESSIBILITY -> AccessibilitySettingsSubpage(
+                            prefs = prefs,
+                            onSetReducedTransparency = onSetReducedTransparency,
+                            onSetReducedMotion = onSetReducedMotion,
+                            onSetEnhancedContrast = onSetEnhancedContrast,
                         )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Morning Academic Briefing", style = MaterialTheme.typography.bodyMedium)
-                            Text("Daily digest at 8:00 AM", style = MaterialTheme.typography.bodySmall, color = semantic.secondaryText)
-                        }
-                        Switch(
-                            checked = prefs.dailyDigestEnabled,
-                            onCheckedChange = { enable ->
-                                if (enable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                    !ScholarNotificationHelper.hasNotificationPermission(context)
-                                ) {
-                                    notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                }
-                                onSetDailyDigest(enable, prefs.dailyDigestHour, prefs.dailyDigestMinute)
-                            },
-                        )
-                    }
-                }
-            }
 
-            item {
-                ScholarCard {
-                    Text("Local Data & Backup", style = MaterialTheme.typography.titleMedium)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        OutlinedButton(
-                            onClick = { exportLauncher.launch("scholar_os_backup.json") },
-                            modifier = Modifier.weight(1f),
-                        ) { Text("Export JSON") }
-                        OutlinedButton(
-                            onClick = { importLauncher.launch(arrayOf("application/json")) },
-                            modifier = Modifier.weight(1f),
-                        ) { Text("Import JSON") }
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        OutlinedButton(
-                            onClick = { confirmSample = true },
-                            modifier = Modifier.weight(1f),
-                        ) { Text("Sample Semester") }
-                        OutlinedButton(
-                            onClick = { confirmClear = true },
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = semantic.critical),
-                            modifier = Modifier.weight(1f),
-                        ) { Text("Clear All Data") }
+                        SettingsPage.ACADEMIC -> AcademicSettingsSubpage(
+                            prefs = prefs,
+                            onSetGradingScale = onSetGradingScale,
+                            onSetAttendanceMinimum = onSetAttendanceMinimum,
+                            onSetAttendanceTarget = onSetAttendanceTarget,
+                        )
+
+                        SettingsPage.FOCUS -> FocusSettingsSubpage(
+                            prefs = prefs,
+                            onSetFocusDurations = onSetFocusDurations,
+                        )
+
+                        SettingsPage.NOTIFICATIONS -> NotificationsSettingsSubpage(
+                            prefs = prefs,
+                            onSetRemindersEnabled = onSetRemindersEnabled,
+                            onSetDailyDigest = onSetDailyDigest,
+                        )
+
+                        SettingsPage.DATA_BACKUP -> DataBackupSettingsSubpage(
+                            isCloudSignedIn = isCloudSignedIn,
+                            cloudUserEmail = cloudUserEmail,
+                            onOpenCloudSync = onOpenCloudSync,
+                            onExportBackup = onExportBackup,
+                            onImportBackup = onImportBackup,
+                            onClearAllData = onClearAllData,
+                        )
                     }
                 }
             }
         }
-    }
 
-    if (confirmSample) {
-        ScholarConfirmDialog(
-            title = "Load Sample Semester?",
-            message = "This replaces current workspace data with realistic courses, attendance, syllabus, exams, and tasks.",
-            confirmLabel = "Load Sample",
-            onConfirm = {
-                confirmSample = false
-                onLoadSampleSemester()
-            },
-            onDismiss = { confirmSample = false },
-        )
-    }
-
-    if (confirmClear) {
-        ScholarConfirmDialog(
-            title = "Clear All Data?",
-            message = "All courses, tasks, attendance logs, syllabus topics, and focus sessions will be permanently deleted.",
-            confirmLabel = "Delete Everything",
-            isDestructive = true,
-            onConfirm = {
-                confirmClear = false
-                onClearAllData()
-            },
-            onDismiss = { confirmClear = false },
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(16.dp),
         )
     }
 }

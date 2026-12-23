@@ -1,0 +1,1643 @@
+# SCHOLAR OS V2.0: NATIVE LIQUID GLASS DESIGN SYSTEM AND UI MIGRATION
+
+## 1. Role and primary objective
+
+Act as a principal Android graphics engineer, senior Kotlin developer, Jetpack Compose architect, interaction designer, rendering engineer, accessibility specialist and production software engineer.
+
+You are working on an EXISTING, functional native Android application called Scholar OS.
+
+Your assignment is to transform its existing visual interface into a premium, Apple-inspired Liquid Glass experience while preserving its complete functionality.
+
+This is not a greenfield development task.
+
+This is not a request to generate another application.
+
+This is a systematic design system upgrade, graphics-engine implementation and visual migration of the existing application.
+
+The final product must feel refined, responsive, minimal, physically coherent and professionally engineered.
+
+Do not interpret Liquid Glass as ordinary glassmorphism.
+
+Do not achieve the redesign by simply adding translucent backgrounds, rounded corners, gradients and shadows to existing cards.
+
+Implement a reusable rendering architecture and component system.
+
+---
+
+## 2. Mandatory reference documentation
+
+Study and understand the following resources before making architectural decisions:
+
+Official Apple Liquid Glass documentation:
+
+https://developer.apple.com/documentation/technologyoverviews/liquid-glass
+
+Apple Human Interface Guidelines: Materials:
+
+https://developer.apple.com/design/human-interface-guidelines/materials
+
+Apple Liquid Glass adoption guide:
+
+https://developer.apple.com/documentation/technologyoverviews/adopting-liquid-glass
+
+Liquid Glass visual reference gallery:
+
+https://liquidglassdesign.com/
+
+Kotlin Multiplatform Liquid Glass implementation:
+
+https://kotlinlang.org/docs/multiplatform/ios-liquid-glass.html
+
+Android Graphics Shading Language:
+
+https://developer.android.com/develop/ui/views/graphics/agsl
+
+Android RuntimeShader implementation:
+
+https://developer.android.com/develop/ui/views/graphics/agsl/using-agsl
+
+Compose graphics documentation:
+
+https://developer.android.com/develop/ui/compose/graphics
+
+Use official Apple guidance as the primary authority for visual hierarchy, material usage and interaction principles.
+
+Use the gallery only as secondary visual inspiration.
+
+Understand that the Kotlin documentation demonstrates genuine Liquid Glass through native SwiftUI components on iOS.
+
+Do not attempt to import SwiftUI, UIKit, Apple's glassEffect API or other iOS-specific APIs into the Android project.
+
+Instead, adopt the architectural separation demonstrated by the Kotlin documentation:
+
+- Independent content rendering.
+- Independent navigation ownership.
+- Reusable visual components.
+- Decoupled application logic.
+- Platform-specific graphics rendering.
+
+Implement an Android-native approximation using supported Android graphics technologies.
+
+---
+
+## 3. Non-negotiable preservation contract
+
+Before changing anything, inspect the entire existing Scholar OS project.
+
+Preserve:
+
+- Application package name.
+- Existing Android application architecture.
+- All working business logic.
+- Existing Room databases.
+- Database schemas and migrations.
+- User records.
+- Task management.
+- Calendar functionality.
+- Course management.
+- Attendance calculations.
+- The configurable 60% minimum attendance requirement.
+- Class test management.
+- Examination management.
+- Assignment management.
+- Focus timer behavior.
+- Notifications.
+- Background services.
+- Existing integrations.
+- Navigation destinations.
+- Backup functionality.
+- User preferences.
+- All other existing working features.
+
+Do not replace repositories, ViewModels or domain services merely to change their visual presentation.
+
+Do not remove a feature because redesigning its interface is difficult.
+
+Do not replace real data with demonstration data.
+
+Do not create duplicate applications or parallel disconnected implementations.
+
+Do not reset the database.
+
+Do not convert the application into a web app.
+
+Continue using Kotlin and Jetpack Compose.
+
+If architectural adjustments are necessary, make them incrementally and preserve existing public contracts wherever possible.
+
+---
+
+# PHASE 1: PROJECT AUDIT AND BASELINE
+
+## 4. Inspect the existing implementation
+
+Identify:
+
+- Gradle configuration.
+- Kotlin version.
+- Compose version.
+- Minimum Android SDK.
+- Target Android SDK.
+- Existing theme files.
+- Navigation architecture.
+- Screen composables.
+- Reusable components.
+- Graphics capabilities.
+- Current animation implementation.
+- Existing dependencies.
+- Existing accessibility behavior.
+- Existing test coverage.
+
+Create an inventory of all screens and shared components.
+
+Map each existing component to its intended replacement.
+
+Classify existing components into:
+
+1. Content components.
+2. Navigation components.
+3. Interactive controls.
+4. Modal components.
+5. Feedback components.
+6. Data visualization components.
+
+Establish a baseline build before making changes.
+
+Run existing tests if the environment supports them.
+
+Record known errors separately from any new errors introduced during the redesign.
+
+Create LIQUID_GLASS_MIGRATION.md to track implementation progress.
+
+If Git is available, preserve the original working state in a local checkpoint or migration branch.
+
+Do not claim that a baseline build or test passed unless it was actually executed.
+
+---
+
+# PHASE 2: VISUAL ARCHITECTURE
+
+## 5. Two-layer interface architecture
+
+Implement two distinct visual layers.
+
+### Layer A: Content layer
+
+This layer contains the user's actual information.
+
+Examples:
+
+- Task lists.
+- Course information.
+- Calendar events.
+- Attendance records.
+- Statistics.
+- Notes.
+- Examination details.
+- Assignment details.
+- Syllabus.
+- Focus timer values.
+- Settings rows.
+
+Use:
+
+- Solid or nearly opaque backgrounds.
+- Crisp typography.
+- Subtle separators.
+- Neutral surfaces.
+- Minimal elevation.
+- Restrained semantic colors.
+- Selective rounded containers.
+
+Do not place Liquid Glass effects on every content card.
+
+### Layer B: Functional layer
+
+This layer contains floating navigation and interactive controls.
+
+Examples:
+
+- Bottom navigation bar.
+- Floating action button.
+- Floating toolbar.
+- Search control.
+- Context menus.
+- Selected segmented-control indicators.
+- Floating bottom sheets and associated controls.
+- Important primary actions.
+
+Use Liquid Glass selectively on these components.
+
+This distinction is mandatory.
+
+The content layer should remain the primary focus of the application.
+
+The glass layer should establish depth and hierarchy without competing with academic information.
+
+---
+
+## 6. Design system package
+
+Adapt the following structure to the existing project.
+
+Do not create unnecessary Gradle modules if package-level organization is sufficient.
+
+```text
+core/designsystem/
+    theme/
+        ScholarTheme.kt
+        ScholarColors.kt
+        ScholarTypography.kt
+
+    tokens/
+        ScholarSpacing.kt
+        ScholarShapes.kt
+        ScholarElevation.kt
+        ScholarMotionTokens.kt
+        GlassMaterialTokens.kt
+
+    glass/
+        GlassRenderer.kt
+        GlassMaterial.kt
+        GlassCapabilities.kt
+        GlassBackdrop.kt
+        GlassShader.kt
+        GlassFallbackRenderer.kt
+        GlassMotion.kt
+        GlassSurface.kt
+
+    components/
+        GlassButton.kt
+        GlassIconButton.kt
+        GlassNavigationBar.kt
+        GlassToolbar.kt
+        GlassSearchBar.kt
+        GlassSegmentedControl.kt
+        GlassFloatingActionButton.kt
+        GlassBottomSheet.kt
+        GlassContextMenu.kt
+        ScholarCard.kt
+        ScholarTaskRow.kt
+        ScholarSettingsRow.kt
+        ScholarTextField.kt
+        ScholarToggle.kt
+        ScholarProgressRing.kt
+        ScholarProgressBar.kt
+        ScholarAlert.kt
+
+    showcase/
+        DesignSystemPreview.kt
+        GlassPerformanceDemo.kt
+```
+
+These names are architectural suggestions.
+
+Integrate with the existing codebase rather than maintaining redundant versions of similar components.
+
+---
+
+# PHASE 3: DESIGN TOKENS
+
+## 7. Color system
+
+Use a predominantly monochromatic palette.
+
+The design should resemble the restraint of Apple Reminders, Calendar and Settings rather than a colorful futuristic dashboard.
+
+### Light appearance
+
+Background: #FFFFFF
+
+Grouped background: #F2F2F7
+
+Elevated content surface: #FFFFFF
+
+Primary label: #111111
+
+Secondary label: #636366
+
+Tertiary label: #8E8E93
+
+Separator: #E5E5EA
+
+Neutral control surface: #E9E9EE
+
+Primary accent: #007AFF
+
+Success: #34C759
+
+Warning: #FF9500
+
+Critical: #FF3B30
+
+### Dark appearance
+
+Background: #000000
+
+Grouped background: #121214
+
+Elevated content surface: #1C1C1E
+
+Secondary surface: #2C2C2E
+
+Primary label: #F5F5F7
+
+Secondary label: #AEAEB2
+
+Tertiary label: #8E8E93
+
+Separator: #38383A
+
+Primary accent: #0A84FF
+
+Success: #30D158
+
+Warning: #FF9F0A
+
+Critical: #FF453A
+
+Treat these values as initial design tokens.
+
+Validate text contrast and adjust semantic colors when necessary.
+
+Do not use decorative blue, purple or pink gradients across the application background.
+
+Do not introduce multicolor abstract backgrounds.
+
+Color should communicate meaning, selection or action.
+
+---
+
+## 8. Typography
+
+Use native Android Roboto or another appropriately licensed sans-serif font.
+
+Aim for the clarity and hierarchy of Apple's system typography without improperly bundling Apple-proprietary font assets.
+
+Use:
+
+- Large screen title: 32–34sp, bold.
+- Standard screen title: 24–28sp, semibold.
+- Section heading: 16–18sp, semibold.
+- Task title: 15–17sp, regular or medium.
+- Body text: 15–16sp.
+- Secondary information: 13–14sp.
+- Caption: 11–12sp.
+- Timer values: 48–64sp with tabular numerals where available.
+
+Respect Android font scaling.
+
+Do not sacrifice readability for visual similarity.
+
+Avoid making every label bold.
+
+---
+
+## 9. Shape and spacing
+
+Use a consistent spacing scale:
+
+4dp, 8dp, 12dp, 16dp, 20dp, 24dp and 32dp.
+
+Suggested shapes:
+
+- Ordinary content cards: 12–16dp radius.
+- Grouped settings containers: 18–22dp radius.
+- Bottom sheets: 28–32dp radius at upper corners.
+- Glass icon buttons: circular.
+- Glass action buttons: capsules.
+- Floating navigation: fully rounded capsule or continuous rounded shape.
+- Input fields: 12–18dp radius.
+- Segmented-control selection: capsule.
+
+Prefer continuous-looking curves.
+
+Avoid excessive corner rounding on ordinary content.
+
+Maintain at least 48dp interactive touch targets.
+
+---
+
+# PHASE 4: NATIVE LIQUID GLASS RENDERING ENGINE
+
+## 10. Rendering objective
+
+Do not confuse the following techniques:
+
+- A transparent background.
+- A static gradient.
+- Surface blur.
+- Backdrop blur.
+- Optical refraction.
+
+A convincing Liquid Glass approximation requires coordinated rendering of the actual content beneath a control.
+
+Ordinary Compose Modifier.blur is not sufficient because it blurs the contents of the component to which it is applied.
+
+The glass renderer must keep foreground icons, text and labels sharp.
+
+Only the intended background sample should be optically processed.
+
+---
+
+## 11. Capability-based rendering architecture
+
+Create a GlassCapabilities abstraction that detects supported rendering features.
+
+Use three rendering tiers.
+
+### Tier A: Android 13 and above, API 33+
+
+Implement the enhanced renderer using supported Android graphics capabilities:
+
+- Android Graphics Shading Language.
+- RuntimeShader.
+- RenderEffect where applicable.
+- Compose graphics layers.
+- Cached drawing objects.
+- Actual backdrop sampling.
+
+This tier should support:
+
+- Background refraction.
+- Controlled backdrop blur.
+- Adaptive translucency.
+- Edge highlights.
+- Material tint.
+- Interaction-sensitive optical changes.
+
+### Tier B: Android 12, API 31–32
+
+Implement an intermediate renderer using supported RenderEffect and graphics-layer capabilities.
+
+This tier should support:
+
+- Backdrop blur when an actual backdrop layer is available.
+- Translucent material.
+- Subtle edge highlights.
+- Appropriate foreground contrast.
+- Responsive press animations.
+
+Do not call RuntimeShader APIs on unsupported Android versions.
+
+### Tier C: Older supported Android versions
+
+Use a lightweight fallback renderer.
+
+Implement:
+
+- Near-opaque neutral surfaces.
+- Subtle translucency where appropriate.
+- Thin edge treatment.
+- Restrained elevation.
+- Identical component dimensions.
+- Identical functional behavior.
+
+Do not attempt expensive software-based full-screen blur as the default fallback.
+
+All features must remain available regardless of rendering tier.
+
+Do not raise the minimum Android SDK merely to support glass effects.
+
+---
+
+## 12. Glass material abstraction
+
+Create a centralized GlassMaterial configuration.
+
+Possible material properties:
+
+- Background tint.
+- Tint opacity.
+- Backdrop blur radius.
+- Refraction strength.
+- Edge highlight intensity.
+- Edge highlight width.
+- Shadow intensity.
+- Corner geometry.
+- Material thickness.
+- Foreground contrast treatment.
+- Press-state response.
+- Reduced-transparency behavior.
+
+Provide reusable variants:
+
+### Regular glass
+
+The primary functional material.
+
+Used for:
+
+- Navigation bars.
+- Toolbars.
+- Search controls.
+- Floating menus.
+
+Prioritize legibility and background separation.
+
+### Clear glass
+
+A more transparent material.
+
+Use selectively when controls appear over visually rich underlying content.
+
+Do not use clear glass indiscriminately across white screens and text-heavy surfaces.
+
+### Tinted glass
+
+Use for selected primary actions or active controls.
+
+The tint should be restrained and semantically meaningful.
+
+Avoid neon glow and oversaturated multi-color highlights.
+
+### Opaque fallback
+
+Used when:
+
+- High contrast is requested.
+- Reduced transparency is enabled.
+- Hardware capability is insufficient.
+- Rendering performance is unacceptable.
+
+---
+
+## 13. Backdrop rendering architecture
+
+This is a critical implementation requirement.
+
+Design the rendering pipeline around explicit layer ownership.
+
+Suggested conceptual pipeline:
+
+```text
+Existing screen content
+        ↓
+Recorded or sampled content layer
+        ↓
+Backdrop filtering and coordinate mapping
+        ↓
+Refraction and blur processing
+        ↓
+Glass material composition
+        ↓
+Edge highlights and subtle shadows
+        ↓
+Sharp foreground icons and labels
+        ↓
+Interaction and accessibility layer
+```
+
+Implement the following engineering requirements:
+
+1. Render academic content independently from floating controls.
+2. Expose a suitable backdrop source to glass components.
+3. Map glass bounds into the backdrop's coordinate space.
+4. Sample the correct underlying region.
+5. Account for scrolling and layout movement.
+6. Account for screen density and window insets.
+7. Clip processed output to the actual component shape.
+8. Draw foreground content separately.
+9. Prevent recursive sampling of the glass component itself.
+10. Avoid capturing the entire screen repeatedly using expensive CPU bitmap operations.
+
+A glass navigation bar should respond visually when content scrolls beneath it.
+
+A glass button placed above content should reveal an appropriately processed version of that content.
+
+Do not fake backdrop behavior with a static image.
+
+A RuntimeShader or RenderEffect does not automatically have access to arbitrary sibling composables.
+
+Explicitly implement and verify the mechanism that supplies the backdrop input.
+
+First build a simple proof of concept using moving text, lines and shapes behind a glass control.
+
+Verify that the control visibly responds to changing underlying content.
+
+Proceed to application-wide integration only after validating this rendering path.
+
+---
+
+## 14. AGSL shader implementation roadmap
+
+Build the enhanced glass shader incrementally.
+
+Do not attempt to implement a large untested shader in one operation.
+
+### Step A: Basic sampling
+
+Create a shader that receives a valid background shader input.
+
+Verify:
+
+- Correct coordinate mapping.
+- Correct dimensions.
+- Proper alignment.
+- Correct clipping.
+
+### Step B: Rounded shape geometry
+
+Implement a suitable signed distance function or equivalent rounded-rectangle shape calculation.
+
+Use shape-distance information to determine:
+
+- Interior.
+- Edge proximity.
+- Outside region.
+- Refraction band.
+
+Support circular and capsule geometry.
+
+### Step C: Optical refraction
+
+Use position-dependent sampling offsets to simulate the visual distortion of light through curved glass edges.
+
+Requirements:
+
+- Subtle center distortion.
+- Stronger but restrained edge distortion.
+- Smooth falloff.
+- No abrupt coordinate jumps.
+- No visibly stretched text artifacts.
+- No excessive chromatic aberration.
+
+The optical effect should resemble a thin physical glass lens rather than a water bubble.
+
+### Step D: Backdrop diffusion
+
+Soften background details through an efficient blur implementation or a separately filtered backdrop input.
+
+Avoid excessive texture samples inside the shader.
+
+Profile the cost of all additional samples.
+
+### Step E: Edge lighting
+
+Add subtle specular edge highlights.
+
+Use a consistent virtual lighting direction.
+
+Suggested visual treatment:
+
+- Slightly brighter upper and left edges.
+- Softer lower edge.
+- Very subtle inner rim.
+- Minimal shadow beneath floating controls.
+
+Do not surround every element with a bright white glowing border.
+
+### Step F: Material tint
+
+Blend a neutral tint into the processed backdrop.
+
+Adapt tint for:
+
+- Light theme.
+- Dark theme.
+- Selected controls.
+- Different backgrounds.
+
+Keep foreground content readable.
+
+### Step G: Interaction uniforms
+
+Expose shader parameters that can respond to interaction state.
+
+Potential inputs:
+
+- Component size.
+- Corner radius.
+- Refraction strength.
+- Material tint.
+- Press progress.
+- Selection progress.
+- Highlight position.
+
+Animate only parameters that provide a meaningful interaction benefit.
+
+Do not run continuous shader animations when the interface is idle.
+
+### Step H: Verify and optimize
+
+Test the shader against:
+
+- White backgrounds.
+- Dark backgrounds.
+- Scrolling text.
+- Calendar grids.
+- Colored calendar events.
+- Images where applicable.
+- Different component dimensions.
+
+Handle shader compilation failures gracefully by switching to the fallback renderer.
+
+Do not allow an optional graphics effect to crash the application.
+
+---
+
+# PHASE 5: REUSABLE COMPONENT LIBRARY
+
+## 15. Shared glass surface
+
+Create a reusable GlassSurface foundation.
+
+It should accept:
+
+- Modifier.
+- Shape.
+- Material configuration.
+- Backdrop reference or provider.
+- Interaction state.
+- Accessibility requirements.
+- Content slot.
+
+It should own the visual rendering logic.
+
+Individual screens must not implement their own separate glass shader.
+
+Separate the following responsibilities:
+
+- Material calculation.
+- Background rendering.
+- Shape clipping.
+- Foreground rendering.
+- Interaction.
+- Semantics.
+
+Do not apply blur to the final component after text and icons have been drawn.
+
+---
+
+## 16. Primary and secondary glass buttons
+
+Create shared button components.
+
+Required variants:
+
+- Primary.
+- Secondary.
+- Neutral.
+- Destructive.
+- Icon-only.
+- Disabled.
+- Loading.
+- Selected.
+
+Visual requirements:
+
+- Capsule geometry for prominent text buttons.
+- Circular geometry for single-icon actions.
+- Sharp icons.
+- Subtle optical rims.
+- Consistent internal padding.
+- Restrained elevation.
+- Appropriate foreground contrast.
+
+Primary actions may use blue tint.
+
+Secondary actions should generally use neutral materials.
+
+Destructive actions should communicate danger through clear red text or semantic icon treatment without unnecessary visual intensity.
+
+Support:
+
+- Press.
+- Release.
+- Disabled state.
+- Loading state.
+- Haptic feedback where appropriate.
+- Accessible labels.
+
+---
+
+## 17. Floating Liquid Glass navigation bar
+
+This should become a signature visual element of Scholar OS.
+
+Preserve the actual existing top-level navigation destinations.
+
+If the current app has Today, Calendar, Courses and Focus, retain those destinations unless an existing navigation configuration specifies otherwise.
+
+Implement:
+
+- Floating capsule container.
+- Inset placement above the Android system navigation area.
+- Responsive width.
+- Consistent icon sizing.
+- Compact labels.
+- Selected-item indicator.
+- Backdrop-aware material.
+- Smooth transition between selected items.
+
+Suggested dimensions:
+
+- Horizontal outer margin: 16–20dp.
+- Visual height: approximately 60–72dp.
+- Internal horizontal padding: 8–12dp.
+- Icon size: 22–24dp.
+- Label size: 10–12sp.
+
+Use actual safe-area insets.
+
+The selected-item indicator should move smoothly between destinations.
+
+It may adapt its width based on the selected item.
+
+Use a subtle neutral or blue-tinted selection material.
+
+Avoid dividing navigation into independent unrelated glass cards.
+
+When appropriate, allow underlying scrolling content to extend beneath the navigation material.
+
+Ensure final list items remain fully accessible through proper content padding.
+
+Preserve back-stack state, selected tab and scroll position.
+
+Do not replace the navigation implementation solely to change the bar's appearance.
+
+---
+
+## 18. Floating toolbar
+
+Create reusable toolbar primitives:
+
+- Back button.
+- Overflow button.
+- Search button.
+- Filter button.
+- Calendar controls.
+- Grouped icon capsules.
+
+Follow the design language of Apple Reminders:
+
+- Minimal circular controls.
+- Small groups of related actions.
+- Clear placement.
+- Neutral surfaces.
+- No excessive borders.
+
+Use floating glass where there is a meaningful relationship with underlying content.
+
+Do not place a large opaque rectangle behind every toolbar.
+
+---
+
+## 19. Segmented controls
+
+Build a reusable ScholarSegmentedControl.
+
+Support:
+
+- Two or more options.
+- Selected and unselected states.
+- Disabled options.
+- Tappable selection.
+- Accessible selection semantics.
+- Scrollable variants only when needed.
+
+Use:
+
+- Neutral recessed track.
+- Rounded selection indicator.
+- Crisp labels.
+- Subtle spring-based selection motion.
+
+Example use cases:
+
+- Day / Week / Month / Agenda.
+- Pomodoro / Deep Work / Sprint.
+- Overview / Tasks / Attendance / Grades.
+- Week / Month / Semester.
+
+The selected indicator should feel like a movable lens or raised material.
+
+Do not make every unselected option a separate brightly outlined glass button.
+
+---
+
+## 20. Content cards and list rows
+
+Implement ScholarCard as a conventional content surface, not a Liquid Glass control.
+
+Use:
+
+- White or dark neutral surface.
+- Subtle grouping.
+- Minimal shadows.
+- Optional separators.
+- Clear typography.
+
+Create reusable:
+
+- Task row.
+- Course row.
+- Attendance row.
+- Assessment row.
+- Assignment row.
+- Settings row.
+- Focus history row.
+- Resource row.
+
+The primary task experience should be list-first.
+
+Avoid surrounding every individual task with a large rounded card.
+
+Use circular task completion controls, subtle section headings and secondary metadata below the task title.
+
+Example:
+
+○ Revise chapter 4
+
+Mathematics · 45 min · Today
+
+Use semantic color only for priorities, due dates or relevant status.
+
+---
+
+## 21. Bottom sheets and dialogs
+
+Create a cohesive modal system.
+
+Implement:
+
+- Rounded upper corners.
+- Drag handle.
+- Neutral material.
+- Clear title.
+- Accessible dismiss and confirmation actions.
+- Proper keyboard behavior.
+- Android back-navigation behavior.
+- Appropriate content insets.
+
+Use glass effects on important floating controls where justified.
+
+Keep text-heavy form surfaces sufficiently opaque.
+
+Do not use excessive background transparency behind long forms.
+
+Redesign existing:
+
+- New task sheet.
+- Edit task sheet.
+- Date and time selection.
+- Reminder configuration.
+- Course creation.
+- Attendance logging.
+- Assessment creation.
+
+Preserve all existing form fields and validation.
+
+---
+
+## 22. Additional design system components
+
+Create consistent versions of:
+
+- Text fields.
+- Search inputs.
+- Toggles.
+- Checkboxes.
+- Radio buttons.
+- Filter chips.
+- Date selectors.
+- Priority indicators.
+- Progress bars.
+- Progress rings.
+- Alerts.
+- Snackbars.
+- Context menus.
+- Loading indicators.
+- Empty states.
+
+Not every component requires Liquid Glass.
+
+Simple controls should remain simple.
+
+Use effects according to the component's role in the visual hierarchy.
+
+---
+
+# PHASE 6: FLUID INTERACTION AND MOTION SYSTEM
+
+## 23. Motion principles
+
+Implement motion that communicates:
+
+- Selection.
+- Press state.
+- Spatial relationships.
+- Navigation.
+- Expansion.
+- Completion.
+
+Do not use animation merely for decoration.
+
+Use Compose animation APIs and spring-based transitions.
+
+Centralize motion parameters.
+
+Suggested initial parameters:
+
+- Short feedback animation: approximately 100–150ms.
+- Standard transition: approximately 180–280ms.
+- Larger modal or navigation transition: approximately 250–350ms.
+
+These are starting points rather than fixed performance requirements.
+
+Tune them based on actual behavior.
+
+---
+
+## 24. Glass press interaction
+
+When an interactive glass control is pressed:
+
+- Slightly reduce its scale.
+- Subtly modify material highlights.
+- Adjust refraction strength if appropriate.
+- Preserve readable foreground content.
+- Optionally perform restrained haptic feedback.
+
+Suggested pressed scale: approximately 0.96–0.98.
+
+When released:
+
+- Return naturally using a damped spring.
+- Avoid excessive bounce.
+- Avoid delays before executing the action.
+
+Do not let animations interfere with fast repeated input.
+
+---
+
+## 25. Material transitions
+
+Where practical, implement coordinated transitions between related glass controls.
+
+Examples:
+
+- Moving a selected navigation indicator.
+- Expanding a compact search control into a search field.
+- Transitioning a floating add button into a creation interface.
+- Moving between timer modes.
+
+Prefer coherent geometric movement rather than unrelated fade-in effects.
+
+Do not claim physically accurate glass merging unless it has actually been implemented.
+
+A simple, polished shared transition is preferable to an unstable complex optical animation.
+
+---
+
+## 26. Accessibility and motion settings
+
+Respect Android accessibility and animation preferences where applicable.
+
+Provide explicit application settings for:
+
+- Reduced motion.
+- Reduced transparency.
+- Enhanced contrast.
+- Glass effects enabled or disabled.
+
+Reduced-motion mode must avoid unnecessary spring and morphing effects.
+
+Reduced-transparency mode should use opaque, readable materials.
+
+Neither mode may remove functionality.
+
+---
+
+# PHASE 7: SCREEN-BY-SCREEN MIGRATION
+
+## 27. Migration process
+
+Do not redesign every screen simultaneously.
+
+Migrate screens individually using the verified component library.
+
+After each screen migration:
+
+1. Verify its existing behavior.
+2. Verify navigation.
+3. Verify state handling.
+4. Verify light and dark appearance.
+5. Verify keyboard behavior where relevant.
+6. Verify scrolling performance.
+7. Verify accessibility.
+
+Maintain a working build throughout the process.
+
+---
+
+## 28. Today and task management screens
+
+Use Apple Reminders as the primary visual reference.
+
+Design:
+
+- Large clean Today heading.
+- Compact date information.
+- Minimal top controls.
+- Optional compact date strip.
+- Section-based grouping.
+- Circular task completion controls.
+- Thin list separators.
+- Compact secondary metadata.
+- Small floating blue add button.
+- Floating Liquid Glass navigation.
+
+Sections may include:
+
+- Attendance warnings.
+- Today's classes.
+- Overdue.
+- Today's tasks.
+- Upcoming class tests.
+- Revision due.
+- Completed.
+
+Do not introduce large decorative welcome cards.
+
+Do not reproduce the previous overly colorful UI reference.
+
+Maintain fast task capture and editing.
+
+---
+
+## 29. Calendar screen
+
+Use a clean white or charcoal calendar canvas.
+
+Implement:
+
+- Compact date header.
+- Floating calendar controls.
+- Refined segmented control.
+- Thin calendar grid.
+- Readable hour labels.
+- Muted course-specific event colors.
+- Clear current-time indicator.
+- Floating navigation.
+
+Calendar events are content, not Liquid Glass surfaces.
+
+Do not blur calendar event labels.
+
+Ensure sufficient contrast for all event types.
+
+Preserve event creation, drag interactions, rescheduling and existing recurrence logic.
+
+---
+
+## 30. Courses and university screens
+
+Use simple grouped content sections.
+
+Show:
+
+- Course name.
+- Course code.
+- Upcoming class.
+- Pending assignments.
+- Upcoming assessments.
+- Attendance percentage.
+- Syllabus progress.
+
+Use subtle monochromatic icons and purposeful status colors.
+
+Avoid oversized gradient course cards.
+
+Use clean content surfaces with floating navigation and contextual glass action controls.
+
+---
+
+## 31. Attendance screen
+
+Attendance is information-critical.
+
+Prioritize readability over decorative effects.
+
+Use:
+
+- Large readable percentages.
+- Attended and held class counts.
+- Compact progress indicators.
+- Clearly labeled risk states.
+- Neutral rows.
+- Actionable warnings.
+
+Use green, amber and red only where attendance status requires them.
+
+Retain all attendance formulas and existing academic policies.
+
+Preserve the 60% default minimum requirement.
+
+Do not modify the eligibility calculation during visual migration.
+
+The attendance predictor and what-if calculator must continue to operate correctly.
+
+---
+
+## 32. Focus screen
+
+Redesign the existing Focus screen as a flagship premium experience.
+
+The existing screen contains:
+
+- Focus title.
+- Timer mode selection.
+- Circular timer.
+- Start, reset and log actions.
+- Recent sessions.
+- Bottom navigation.
+
+Preserve all these functions.
+
+Improve the visual hierarchy.
+
+Design:
+
+- Neutral white or black background.
+- Large, precise timer numerals.
+- Clean circular progress ring.
+- Subtle track color.
+- Blue accent progress.
+- Minimal mode selector.
+- Floating glass action controls.
+- Compact focus history rows.
+
+Remove unnecessary visual containment around the entire timer if a simpler open layout works better.
+
+Do not place a glowing colorful glass background behind the timer.
+
+The timer should communicate calmness and concentration.
+
+The Start button should be the prominent action.
+
+Reset and Log should appear as secondary controls.
+
+Preserve timer accuracy, process recovery and session logging.
+
+---
+
+## 33. Remaining academic screens
+
+Apply the same system to:
+
+- Class tests.
+- Examinations.
+- Assignments.
+- Syllabus.
+- Notes.
+- Resources.
+- Grades.
+- Revision.
+- Flashcards.
+- Study planner.
+- Habits.
+- Analytics.
+- Settings.
+- Onboarding.
+
+Only migrate features that already exist or were legitimately implemented in the current application.
+
+Do not fabricate unfinished features to fill visual layouts.
+
+Use consistent navigation, materials, spacing and typography across all screens.
+
+---
+
+# PHASE 8: PERFORMANCE ENGINEERING
+
+## 34. Graphics performance
+
+Liquid Glass effects must not make the application sluggish.
+
+Prefer GPU-accelerated rendering.
+
+Avoid:
+
+- Repeated full-screen bitmap capture.
+- CPU-based blur on every frame.
+- Shader compilation during scrolling.
+- Unnecessary graphics layers.
+- Unbounded shader loops.
+- Excessive backdrop sampling.
+- Repeated object allocations during drawing.
+- Continuous animation when idle.
+- Heavy effects on every list item.
+
+Cache reusable:
+
+- Shader objects.
+- Paint objects.
+- Shape calculations.
+- Draw resources.
+- Material configurations.
+
+Invalidate rendering only when relevant inputs change.
+
+Restrict expensive processing to the actual glass bounds where practical.
+
+---
+
+## 35. Performance targets
+
+Aim for smooth rendering according to the device's supported refresh rate.
+
+For a 60Hz display, a useful frame-budget target is approximately 16.7ms.
+
+Do not claim this target has been achieved without measurements.
+
+Profile:
+
+- Today screen scrolling.
+- Calendar scrolling.
+- Navigation switching.
+- Opening and closing sheets.
+- Timer interaction.
+- Glass controls over moving content.
+
+Use appropriate Android profiling and frame metrics.
+
+If the enhanced renderer performs poorly on a device, allow the application to use a simpler material.
+
+Provide selectable rendering quality:
+
+- Auto.
+- High.
+- Balanced.
+- Reduced.
+- Off.
+
+Auto should select a practical configuration based on available capability and measured behavior where possible.
+
+The application must remain usable on mid-range Android devices.
+
+---
+
+# PHASE 9: DESIGN SYSTEM SHOWCASE
+
+## 36. Build a real component gallery
+
+Before considering the migration complete, create a development-only design system showcase screen.
+
+This must contain actual reusable Compose components, not screenshots.
+
+Include:
+
+- Regular glass.
+- Clear glass.
+- Tinted glass.
+- Opaque fallback.
+- Primary button.
+- Secondary button.
+- Icon button.
+- Floating action button.
+- Navigation bar.
+- Toolbar.
+- Search bar.
+- Segmented control.
+- Task row.
+- Course card.
+- Attendance indicator.
+- Timer ring.
+- Input fields.
+- Toggles.
+- Alerts.
+- Modal components.
+
+Demonstrate:
+
+- Default state.
+- Pressed state.
+- Selected state.
+- Disabled state.
+- Loading state.
+- Light appearance.
+- Dark appearance.
+- Reduced transparency.
+- Reduced motion.
+
+Include an animated or scrollable backdrop test behind glass controls.
+
+This proves that the glass renderer processes actual changing content.
+
+Use the showcase to refine components before applying them across the application.
+
+Keep development-only controls out of the normal production interface.
+
+---
+
+# PHASE 10: PRODUCTION VERIFICATION
+
+## 37. Functional regression tests
+
+Verify that the redesign has not broken:
+
+- Task creation.
+- Task editing.
+- Task completion.
+- Course creation.
+- Class scheduling.
+- Attendance logging.
+- Attendance calculations.
+- Class test management.
+- Examination management.
+- Assignment management.
+- Focus timer.
+- Session history.
+- Notifications.
+- Navigation.
+- Database persistence.
+- Existing backups.
+- Existing cloud integrations, if present.
+
+No visual redesign is successful if working functionality is lost.
+
+---
+
+## 38. Visual verification
+
+Create Compose previews and screenshot tests where supported.
+
+Verify representative conditions:
+
+- Light theme.
+- Dark theme.
+- Small Android phones.
+- Large Android phones.
+- Increased system font size.
+- Gesture navigation.
+- Three-button navigation.
+- Keyboard visible.
+- Long task titles.
+- Empty lists.
+- Large academic datasets.
+- Glass effects disabled.
+
+Check for:
+
+- Clipped text.
+- Overlapping controls.
+- Incorrect glass clipping.
+- Incorrect backdrop coordinates.
+- Unreadable text.
+- Excessive shadows.
+- Excessive transparency.
+- Unnecessary gradients.
+- Inconsistent geometry.
+- Navigation obscuring content.
+
+---
+
+## 39. Final visual acceptance criteria
+
+The application must NOT resemble:
+
+- Generic glassmorphism.
+- A futuristic gaming interface.
+- A neon dashboard.
+- A colorful gradient wallpaper.
+- A collection of transparent cards.
+- A web interface wrapped inside Android.
+
+It SHOULD resemble a carefully designed native productivity application with:
+
+- Clean, neutral content surfaces.
+- Highly readable typography.
+- Compact, organized lists.
+- Floating optical glass controls.
+- Restrained use of color.
+- Subtle material depth.
+- Responsive motion.
+- Consistent design components.
+- Excellent information hierarchy.
+
+The supplied visual references are guidance.
+
+Do not reproduce unwanted gradients or excessive glass usage merely because they appear in a generated reference image.
+
+Follow Apple's material hierarchy over decorative image styling.
+
+---
+
+# PHASE 11: EXECUTION CONTRACT
+
+## 40. Implementation order and mandatory gates
+
+Execute the work in this order:
+
+1. Audit and protect the existing project.
+2. Establish baseline build status.
+3. Implement design tokens.
+4. Implement rendering capability detection.
+5. Build fallback glass rendering.
+6. Build actual backdrop sampling proof of concept.
+7. Implement enhanced AGSL glass rendering.
+8. Verify renderer behavior.
+9. Implement shared glass components.
+10. Implement the component showcase.
+11. Implement motion and accessibility settings.
+12. Migrate the navigation shell.
+13. Migrate Today.
+14. Migrate Focus.
+15. Migrate Calendar.
+16. Migrate Courses and Attendance.
+17. Migrate remaining screens.
+18. Optimize rendering.
+19. Run regression tests.
+20. Verify final build.
+
+Complete and verify each implementation stage before introducing dependent changes.
+
+If a rendering experiment fails, correct it or retain the verified fallback before proceeding.
+
+Do not sacrifice the working application to pursue an experimental optical effect.
+
+---
+
+## 41. Anti-placeholder rules
+
+Do not:
+
+- Provide only a design explanation.
+- Provide only a roadmap.
+- Stop after creating theme files.
+- Create fake shaders that do not process a real backdrop.
+- Blur foreground text to imitate glass.
+- Use a static gradient and call it optical refraction.
+- Create static screenshots as application screens.
+- Add non-functional controls.
+- Remove existing features.
+- Reset user data.
+- Introduce unsupported Android APIs without guards.
+- Claim successful compilation without building.
+- Claim measured performance without profiling.
+- Claim genuine Apple-native Liquid Glass on Android.
+
+This is an Android-native implementation inspired by Apple Liquid Glass, not Apple's proprietary system renderer.
+
+---
+
+## 42. Final deliverables
+
+Modify the actual existing project.
+
+Deliver:
+
+- Updated Kotlin source files.
+- Centralized design tokens.
+- Reusable component library.
+- Native glass renderer.
+- Capability-based fallback renderer.
+- Backdrop rendering architecture.
+- Shared motion system.
+- Updated application screens.
+- Light and dark themes.
+- Accessibility settings.
+- Development component showcase.
+- Regression tests where practical.
+- Updated project documentation.
+
+Maintain LIQUID_GLASS_MIGRATION.md with:
+
+- Completed stages.
+- Actual files modified.
+- Verified components.
+- Rendering limitations.
+- Supported Android versions.
+- Known issues.
+- Build status.
+- Test status.
+- Performance measurements, if available.
+
+Generate a verified debug build if the environment supports native Android compilation.
+
+If the environment cannot compile or profile the application, state that limitation honestly and leave an exportable, internally consistent Android project.
+
+---
+
+## 43. Final directive
+
+Do not treat this task as a superficial theme change.
+
+Engineer a coherent, reusable native Android design system.
+
+The glass renderer should be reusable.
+
+The content layer should remain clean.
+
+The application must remain fast.
+
+All existing academic features must remain intact.
+
+Every visual effect should have a purpose.
+
+The final experience should have the restraint of Apple Reminders, the organization of TickTick and the academic intelligence of Scholar OS.
+
+Begin by inspecting the existing project, then execute the implementation roadmap directly.
+
+Do not stop after describing what you intend to implement.

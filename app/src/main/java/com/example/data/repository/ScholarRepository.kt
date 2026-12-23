@@ -20,6 +20,7 @@ import com.example.data.local.TaskWithSubtasks
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 @Singleton
 class ScholarRepository @Inject constructor(
@@ -45,6 +46,7 @@ class ScholarRepository @Inject constructor(
     fun observeCourseSyllabus(courseId: Long): Flow<List<SyllabusTopicEntity>> = dao.observeSyllabusForCourse(courseId)
     fun observeCourseExams(courseId: Long): Flow<List<ExamEntity>> = dao.observeExamsForCourse(courseId)
     fun observeCourseAssessments(courseId: Long): Flow<List<AssessmentItemEntity>> = dao.observeAssessmentsForCourse(courseId)
+    fun observeCourseFocusSessions(courseId: Long): Flow<List<FocusSessionEntity>> = dao.observeFocusSessionsForCourse(courseId)
 
     // Semester actions
     suspend fun saveSemester(semester: SemesterEntity): Long = dao.insertSemester(semester)
@@ -55,15 +57,35 @@ class ScholarRepository @Inject constructor(
     suspend fun saveCourseWithSlots(course: CourseEntity, slots: List<ClassSlotEntity>): Long {
         val courseId = dao.insertCourse(course)
         if (course.id > 0L) {
-            dao.deleteSlotsForCourse(courseId)
-        }
-        if (slots.isNotEmpty()) {
+            val existingSlots = dao.getSlotsForCourseSnapshot(courseId)
+            val existingIds = existingSlots.map { it.id }.toSet()
+            val keptIds = mutableSetOf<Long>()
+
+            slots.forEach { slot ->
+                if (slot.id > 0L && slot.id in existingIds) {
+                    // Preserve existing slot ID so historical AttendanceRecordEntity.slotId links stay valid
+                    keptIds.add(slot.id)
+                    dao.insertClassSlot(slot.copy(courseId = courseId))
+                } else {
+                    dao.insertClassSlot(slot.copy(id = 0, courseId = courseId))
+                }
+            }
+
+            // Remove only explicitly deleted slots; historical attendance records remain preserved
+            existingIds.filterNot { it in keptIds }.forEach { removedId ->
+                dao.deleteClassSlot(removedId)
+            }
+        } else if (slots.isNotEmpty()) {
             dao.insertClassSlots(slots.map { it.copy(id = 0, courseId = courseId) })
         }
         return courseId
     }
 
     suspend fun deleteCourse(courseId: Long) = dao.deleteCourse(courseId)
+
+    suspend fun updateClassSlot(slot: ClassSlotEntity) {
+        dao.insertClassSlot(slot)
+    }
 
     // Attendance actions
     suspend fun logAttendance(
@@ -85,6 +107,38 @@ class ScholarRepository @Inject constructor(
                 updatedAtMillis = System.currentTimeMillis(),
             ),
         )
+    }
+
+    suspend fun restoreAttendanceRecord(record: AttendanceRecordEntity) {
+        dao.insertAttendance(record.copy(updatedAtMillis = System.currentTimeMillis()))
+    }
+
+    suspend fun logAttendanceBulk(
+        courseId: Long,
+        dateEpochDays: List<Long>,
+        slotId: Long?,
+        status: AttendanceStatus,
+        note: String = "",
+        overwriteExisting: Boolean = false,
+    ): Int {
+        var written = 0
+        for (day in dateEpochDays.distinct()) {
+            val existing = dao.findAttendanceRecord(courseId, day, slotId)
+            if (existing != null && !overwriteExisting) continue
+            dao.insertAttendance(
+                AttendanceRecordEntity(
+                    id = existing?.id ?: 0L,
+                    courseId = courseId,
+                    dateEpochDay = day,
+                    slotId = slotId,
+                    status = status,
+                    note = note.ifBlank { existing?.note.orEmpty() },
+                    updatedAtMillis = System.currentTimeMillis(),
+                ),
+            )
+            written++
+        }
+        return written
     }
 
     suspend fun deleteAttendance(recordId: Long) = dao.deleteAttendance(recordId)
@@ -156,6 +210,51 @@ class ScholarRepository @Inject constructor(
 
     suspend fun deleteTask(taskId: Long) = dao.deleteTask(taskId)
 
+    suspend fun completeTasks(tasks: List<TaskEntity>, markDone: Boolean): List<TaskEntity> {
+        val now = System.currentTimeMillis()
+        return tasks.map { task ->
+            val updated = task.copy(
+                status = if (markDone) TaskStatus.DONE else TaskStatus.TODO,
+                completedAtMillis = if (markDone) now else null,
+            )
+            dao.updateTask(updated)
+            updated
+        }
+    }
+
+    suspend fun rescheduleTasks(tasks: List<TaskEntity>, newEpochDay: Long?): List<TaskEntity> {
+        return tasks.map { task ->
+            val updated = task.copy(dueDateEpochDay = newEpochDay)
+            dao.updateTask(updated)
+            updated
+        }
+    }
+
+    suspend fun updateTasksPriority(tasks: List<TaskEntity>, priority: com.example.data.local.TaskPriority) {
+        val important = priority == com.example.data.local.TaskPriority.HIGH ||
+            priority == com.example.data.local.TaskPriority.MEDIUM
+        val urgent = priority == com.example.data.local.TaskPriority.HIGH
+        tasks.forEach { task ->
+            dao.updateTask(
+                task.copy(
+                    priority = priority,
+                    isImportant = important,
+                    isUrgent = urgent,
+                ),
+            )
+        }
+    }
+
+    suspend fun assignTasksCourse(tasks: List<TaskEntity>, courseId: Long?) {
+        tasks.forEach { task ->
+            dao.updateTask(task.copy(courseId = courseId))
+        }
+    }
+
+    suspend fun deleteTasks(taskIds: Collection<Long>) {
+        taskIds.forEach { id -> dao.deleteTask(id) }
+    }
+
     suspend fun addSubtask(taskId: Long, title: String, sortOrder: Int) {
         if (title.isBlank()) return
         dao.insertSubtask(SubtaskEntity(taskId = taskId, title = title.trim(), sortOrder = sortOrder))
@@ -170,29 +269,52 @@ class ScholarRepository @Inject constructor(
     // Syllabus actions
     suspend fun saveSyllabusTopic(topic: SyllabusTopicEntity): Long = dao.insertSyllabusTopic(topic)
 
-    suspend fun cycleTopicMastery(topic: SyllabusTopicEntity) {
-        val next = when (topic.masteryLevel) {
-            MasteryLevel.NOT_STARTED -> MasteryLevel.NEEDS_REVIEW
-            MasteryLevel.NEEDS_REVIEW -> MasteryLevel.FAMILIAR
-            MasteryLevel.FAMILIAR -> MasteryLevel.MASTERED
-            MasteryLevel.MASTERED -> MasteryLevel.NOT_STARTED
+    suspend fun bulkSaveSyllabusTopics(topics: List<SyllabusTopicEntity>) {
+        if (topics.isNotEmpty()) dao.insertSyllabusTopics(topics)
+    }
+
+    /**
+     * Updates topic mastery status independently of the coverage checkbox.
+     * Records lastStudiedEpochDay when moving out of NOT_STARTED.
+     */
+    suspend fun setTopicMastery(
+        topic: SyllabusTopicEntity,
+        newMastery: MasteryLevel,
+        todayEpochDay: Long = java.time.LocalDate.now().toEpochDay(),
+    ) {
+        val nextLastStudied = if (newMastery != MasteryLevel.NOT_STARTED) {
+            todayEpochDay
+        } else {
+            topic.lastStudiedEpochDay
         }
         dao.updateSyllabusTopic(
             topic.copy(
-                masteryLevel = next,
-                isCompleted = next == MasteryLevel.MASTERED || next == MasteryLevel.FAMILIAR,
+                masteryLevel = newMastery,
+                lastStudiedEpochDay = nextLastStudied,
             ),
         )
     }
 
+    suspend fun cycleTopicMastery(topic: SyllabusTopicEntity) {
+        val next = when (topic.masteryLevel) {
+            MasteryLevel.NOT_STARTED -> MasteryLevel.LEARNING
+            MasteryLevel.LEARNING -> MasteryLevel.FAMILIAR
+            MasteryLevel.FAMILIAR -> MasteryLevel.NEEDS_REVIEW
+            MasteryLevel.NEEDS_REVIEW -> MasteryLevel.MASTERED
+            MasteryLevel.MASTERED -> MasteryLevel.NOT_STARTED
+        }
+        setTopicMastery(topic, next)
+    }
+
+    /**
+     * Keeps coverage checkbox strictly independent of mastery status.
+     */
     suspend fun toggleTopicCompleted(topic: SyllabusTopicEntity) {
-        val nextDone = !topic.isCompleted
-        dao.updateSyllabusTopic(
-            topic.copy(
-                isCompleted = nextDone,
-                masteryLevel = if (nextDone) MasteryLevel.MASTERED else MasteryLevel.NEEDS_REVIEW,
-            ),
-        )
+        dao.updateSyllabusTopic(topic.copy(isCompleted = !topic.isCompleted))
+    }
+
+    suspend fun updateSyllabusTopicsOrder(topics: List<SyllabusTopicEntity>) {
+        topics.forEach { dao.updateSyllabusTopic(it) }
     }
 
     suspend fun deleteSyllabusTopic(id: Long) = dao.deleteSyllabusTopic(id)
@@ -203,6 +325,39 @@ class ScholarRepository @Inject constructor(
     suspend fun saveAssessment(item: AssessmentItemEntity): Long = dao.insertAssessment(item)
     suspend fun deleteAssessment(id: Long) = dao.deleteAssessment(id)
 
+    /**
+     * Links an existing [exam] to the course's assessments without creating duplicates.
+     * Reuses an existing assessment if already linked by examId or matching category/weight/title.
+     */
+    suspend fun linkExamToAssessment(courseId: Long, exam: ExamEntity): Long {
+        val existingList = dao.observeAssessmentsForCourse(courseId).first()
+        val match = existingList.firstOrNull {
+            com.example.domain.GradeCalculator.isAssessmentMatchingExam(it, exam)
+        }
+        if (match != null) {
+            val updated = match.copy(
+                examId = exam.id,
+                earnedScore = match.earnedScore ?: exam.earnedScore,
+                maxScore = if (match.earnedScore != null) match.maxScore else exam.maxScore,
+                isCompleted = (match.earnedScore ?: exam.earnedScore) != null,
+            )
+            dao.updateAssessment(updated)
+            return updated.id
+        }
+        return dao.insertAssessment(
+            AssessmentItemEntity(
+                courseId = courseId,
+                title = exam.title,
+                category = com.example.domain.GradeCalculator.categoryForExam(exam),
+                weightPercent = exam.weightPercent,
+                maxScore = exam.maxScore,
+                earnedScore = exam.earnedScore,
+                isCompleted = exam.earnedScore != null,
+                examId = exam.id,
+            ),
+        )
+    }
+
     // Focus sessions
     suspend fun logFocusSession(
         courseId: Long?,
@@ -211,18 +366,47 @@ class ScholarRepository @Inject constructor(
         mode: FocusMode,
         startedAtMillis: Long,
         completedAtMillis: Long = System.currentTimeMillis(),
+        syllabusTopicId: Long? = null,
     ): Long {
-        return dao.insertFocusSession(
+        val safeMinutes = durationMinutes.coerceAtLeast(1)
+        val resolvedTopic = syllabusTopicId?.let { dao.getSyllabusTopicById(it) }
+        val resolvedCourseId = courseId ?: resolvedTopic?.courseId
+
+        val id = dao.insertFocusSession(
             FocusSessionEntity(
-                courseId = courseId,
+                courseId = resolvedCourseId,
                 taskId = taskId,
-                durationMinutes = durationMinutes.coerceAtLeast(1),
+                durationMinutes = safeMinutes,
                 mode = mode,
                 startedAtMillis = startedAtMillis,
                 completedAtMillis = completedAtMillis,
+                syllabusTopicId = resolvedTopic?.id,
             ),
         )
+
+        // Update topic study history & actual study time without changing mastery status automatically
+        if (resolvedTopic != null) {
+            val studiedDay = java.time.Instant.ofEpochMilli(completedAtMillis)
+                .atZone(java.time.ZoneId.systemDefault())
+                .toLocalDate()
+                .toEpochDay()
+            dao.updateSyllabusTopic(
+                resolvedTopic.copy(
+                    actualMinutesStudied = resolvedTopic.actualMinutesStudied + safeMinutes,
+                    lastStudiedEpochDay = studiedDay,
+                ),
+            )
+        }
+        return id
     }
+
+    suspend fun updateFocusSession(session: FocusSessionEntity): Long {
+        return dao.insertFocusSession(
+            session.copy(durationMinutes = session.durationMinutes.coerceIn(1, 720)),
+        )
+    }
+
+    suspend fun deleteFocusSession(id: Long) = dao.deleteFocusSession(id)
 
     // Sample data & Backup
     suspend fun loadSampleSemester() = seeder.loadSampleSemester()

@@ -61,10 +61,15 @@ class ReminderScheduler @Inject constructor(
         }
     }
 
-    fun scheduleExamReminder(exam: ExamEntity, hoursBefore: Long = 24L) {
+    fun scheduleExamReminder(exam: ExamEntity) {
+        val minutesBefore = exam.reminderMinutesBefore
+        if (minutesBefore == null) {
+            cancelExamReminder(exam.id)
+            return
+        }
         val triggerMillis = LocalDate.ofEpochDay(exam.dateEpochDay)
             .atTime(LocalTime.of(exam.startMinuteOfDay / 60, exam.startMinuteOfDay % 60))
-            .minusHours(hoursBefore)
+            .minusMinutes(minutesBefore.toLong())
             .atZone(ZoneId.systemDefault())
             .toInstant()
             .toEpochMilli()
@@ -72,13 +77,34 @@ class ReminderScheduler @Inject constructor(
         if (triggerMillis <= System.currentTimeMillis()) return
 
         val reqCode = 50_000 + exam.id.toInt()
+        val label = when {
+            minutesBefore >= 1440 -> "${minutesBefore / 1440}d"
+            minutesBefore >= 60 -> "${minutesBefore / 60}h"
+            else -> "${minutesBefore}m"
+        }
         val intent = Intent(context, ReminderReceiver::class.java).apply {
             action = ReminderReceiver.ACTION_EXAM_REMINDER
-            putExtra(ReminderReceiver.EXTRA_TITLE, "Exam Tomorrow: ${exam.title}")
-            putExtra(ReminderReceiver.EXTRA_BODY, if (exam.location.isNotBlank()) "Location: ${exam.location}" else "Review your syllabus & readiness")
+            putExtra(ReminderReceiver.EXTRA_TITLE, "Upcoming ${exam.examType.label}: ${exam.title}")
+            putExtra(ReminderReceiver.EXTRA_BODY, "Starts in $label · Review your syllabus")
             putExtra(ReminderReceiver.EXTRA_NOTIFICATION_ID, reqCode)
         }
         scheduleExactOrFallback(reqCode, triggerMillis, intent)
+    }
+
+    fun cancelExamReminder(examId: Long) {
+        val intent = Intent(context, ReminderReceiver::class.java).apply {
+            action = ReminderReceiver.ACTION_EXAM_REMINDER
+        }
+        val pi = PendingIntent.getBroadcast(
+            context,
+            50_000 + examId.toInt(),
+            intent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+        )
+        if (pi != null) {
+            alarmManager?.cancel(pi)
+            pi.cancel()
+        }
     }
 
     private fun scheduleExactOrFallback(requestCode: Int, triggerAtMillis: Long, intent: Intent) {

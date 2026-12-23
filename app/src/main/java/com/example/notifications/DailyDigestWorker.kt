@@ -65,7 +65,12 @@ class DailyDigestWorker @AssistedInject constructor(
     companion object {
         private const val UNIQUE_NAME = "scholar_daily_digest"
 
-        fun schedule(context: Context, hour: Int = 8, minute: Int = 0) {
+        fun schedule(
+            context: Context,
+            hour: Int = 8,
+            minute: Int = 0,
+            keepExisting: Boolean = false,
+        ) {
             val now = LocalDateTime.now()
             var nextRun = now.withHour(hour.coerceIn(0, 23)).withMinute(minute.coerceIn(0, 59)).withSecond(0)
             if (!nextRun.isAfter(now)) nextRun = nextRun.plusDays(1)
@@ -77,7 +82,7 @@ class DailyDigestWorker @AssistedInject constructor(
 
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 UNIQUE_NAME,
-                ExistingPeriodicWorkPolicy.UPDATE,
+                if (keepExisting) ExistingPeriodicWorkPolicy.KEEP else ExistingPeriodicWorkPolicy.UPDATE,
                 request,
             )
         }

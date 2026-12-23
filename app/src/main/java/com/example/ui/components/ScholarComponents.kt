@@ -50,6 +50,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.data.local.TaskPriority
+import androidx.compose.animation.core.snap
+import com.example.core.designsystem.tokens.ScholarShapeTokens
+import com.example.ui.theme.LocalGlassConfig
 import com.example.ui.theme.LocalScholarColors
 import com.example.ui.theme.LocalScholarSpacing
 
@@ -57,8 +60,8 @@ import com.example.ui.theme.LocalScholarSpacing
 fun ScholarHairlineDivider(modifier: Modifier = Modifier) {
     HorizontalDivider(
         modifier = modifier,
-        thickness = 1.dp,
-        color = LocalScholarColors.current.divider,
+        thickness = 0.65.dp,
+        color = LocalScholarColors.current.divider.copy(alpha = 0.78f),
     )
 }
 
@@ -67,18 +70,22 @@ fun ScholarCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     containerColor: Color = MaterialTheme.colorScheme.surface,
-    borderColor: Color = LocalScholarColors.current.divider,
+    borderColor: Color = LocalScholarColors.current.divider.copy(
+        alpha = if (LocalScholarColors.current.isDark) 0.75f else 0.62f,
+    ),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val spacing = LocalScholarSpacing.current
-    val shape = RoundedCornerShape(14.dp)
+    val glassConfig = LocalGlassConfig.current
+    val shape = ScholarShapeTokens.Card
+    val borderWidth = if (glassConfig.enhancedContrast) 1.dp else 0.75.dp
     if (onClick != null) {
         Surface(
             onClick = onClick,
             modifier = modifier.fillMaxWidth(),
             shape = shape,
             color = containerColor,
-            border = BorderStroke(1.dp, borderColor),
+            border = BorderStroke(borderWidth, borderColor),
         ) {
             Column(
                 modifier = Modifier.padding(spacing.cardPadding),
@@ -90,7 +97,7 @@ fun ScholarCard(
             modifier = modifier.fillMaxWidth(),
             shape = shape,
             color = containerColor,
-            border = BorderStroke(1.dp, borderColor),
+            border = BorderStroke(borderWidth, borderColor),
         ) {
             Column(
                 modifier = Modifier.padding(spacing.cardPadding),
@@ -109,12 +116,13 @@ fun TaskCompletionCircle(
     contentDesc: String = if (checked) "Mark task incomplete" else "Complete task",
 ) {
     val semantic = LocalScholarColors.current
+    val glassConfig = LocalGlassConfig.current
     val haptic = LocalHapticFeedback.current
     val ringColor = when (priority) {
         TaskPriority.HIGH -> semantic.critical
         TaskPriority.MEDIUM -> semantic.warning
         TaskPriority.LOW -> MaterialTheme.colorScheme.primary
-        TaskPriority.NONE -> semantic.secondaryText.copy(alpha = 0.65f)
+        TaskPriority.NONE -> semantic.tertiaryText
     }
 
     val fillColor by animateColorAsState(
@@ -123,7 +131,7 @@ fun TaskCompletionCircle(
     )
     val checkScale by animateFloatAsState(
         targetValue = if (checked) 1f else 0f,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        animationSpec = if (glassConfig.reducedMotion) snap() else spring(stiffness = Spring.StiffnessMediumLow),
         label = "completion_scale",
     )
 
@@ -178,14 +186,14 @@ fun StatusPill(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(8.dp),
+        shape = CircleShape,
         color = containerColor,
     ) {
         Text(
             text = text,
             style = MaterialTheme.typography.labelSmall,
             color = color,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
             maxLines = 1,
         )
     }
@@ -199,11 +207,11 @@ fun CourseTagChip(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(6.dp),
+        shape = CircleShape,
         color = color.copy(alpha = 0.12f),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {

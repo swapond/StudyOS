@@ -1,5 +1,6 @@
 package com.example.ui.screens.cloud
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,8 +10,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -23,13 +26,10 @@ import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.rounded.CloudDone
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -49,6 +49,9 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.auth.GoogleSignInButton
 import com.example.auth.signOutFromCloud
+import com.example.core.designsystem.components.GlassButton
+import com.example.core.designsystem.components.GlassButtonStyle
+import com.example.core.designsystem.components.ScholarToggle
 import com.example.ui.components.ScholarCard
 import com.example.ui.components.ScholarConfirmDialog
 import com.example.ui.components.ScholarHairlineDivider
@@ -69,17 +72,28 @@ fun CloudAuthScreen(
     val semantic = LocalScholarColors.current
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+        contentAlignment = Alignment.TopCenter,
+    ) {
         LazyColumn(
             modifier = Modifier
                 .widthIn(max = 640.dp)
-                .fillMaxSize(),
-            contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 96.dp),
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 66.dp, bottom = 132.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
-                Column {
-                    Text("Cloud Sync & Backup", style = MaterialTheme.typography.headlineSmall)
+                Column(modifier = Modifier.padding(horizontal = 2.dp)) {
+                    Text(
+                        text = "Cloud Sync & Backup",
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         "Keep your academic workspace synced privately across your Android devices.",
@@ -205,17 +219,28 @@ fun CloudSyncConnectedScreen(
 
     var confirmRestore by remember { mutableStateOf(false) }
 
-    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+        contentAlignment = Alignment.TopCenter,
+    ) {
         LazyColumn(
             modifier = Modifier
                 .widthIn(max = 640.dp)
-                .fillMaxSize(),
-            contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 96.dp),
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 66.dp, bottom = 132.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Column {
-                    Text("Cloud Sync & Backup", style = MaterialTheme.typography.headlineSmall)
+                Column(modifier = Modifier.padding(horizontal = 2.dp)) {
+                    Text(
+                        text = "Cloud Sync & Backup",
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
                     Text(
                         "Connected to your private Scholar OS cloud workspace",
                         style = MaterialTheme.typography.bodyMedium,
@@ -272,7 +297,8 @@ fun CloudSyncConnectedScreen(
                     }
 
                     Spacer(modifier = Modifier.height(14.dp))
-                    OutlinedButton(
+                    GlassButton(
+                        text = "Sign out",
                         onClick = {
                             signOutFromCloud(
                                 credentialManager = credentialManager,
@@ -280,19 +306,12 @@ fun CloudSyncConnectedScreen(
                                 onSignOutComplete = onSignedOut,
                             )
                         },
+                        style = GlassButtonStyle.SECONDARY,
+                        leadingIcon = Icons.AutoMirrored.Rounded.Logout,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
                             .testTag("cloud_sign_out_button"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.Logout,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Sign out")
-                    }
+                    )
                 }
             }
 
@@ -311,7 +330,7 @@ fun CloudSyncConnectedScreen(
                                 color = semantic.secondaryText,
                             )
                         }
-                        Switch(
+                        ScholarToggle(
                             checked = prefs.cloudAutoSyncEnabled,
                             onCheckedChange = viewModel::toggleAutoSync,
                             modifier = Modifier.testTag("cloud_auto_sync_switch"),
@@ -328,38 +347,27 @@ fun CloudSyncConnectedScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Button(
+                        GlassButton(
+                            text = "Sync Now",
                             onClick = viewModel::syncLocalToCloud,
+                            style = GlassButtonStyle.PRIMARY,
+                            leadingIcon = Icons.Outlined.CloudUpload,
                             enabled = !actionState.isBusy,
+                            loading = actionState.isBusy,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(48.dp)
                                 .testTag("cloud_push_button"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.CloudUpload,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Sync Now")
-                        }
-                        OutlinedButton(
+                        )
+                        GlassButton(
+                            text = "Restore",
                             onClick = { confirmRestore = true },
+                            style = GlassButtonStyle.SECONDARY,
+                            leadingIcon = Icons.Outlined.CloudDownload,
                             enabled = !actionState.isBusy,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(48.dp)
                                 .testTag("cloud_restore_button"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.CloudDownload,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Restore")
-                        }
+                        )
                     }
                 }
             }

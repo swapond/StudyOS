@@ -21,16 +21,23 @@ import com.example.data.preferences.UserPreferencesRepository
 import com.example.data.repository.ScholarRepository
 import com.example.domain.AttendanceCalculator
 import com.example.domain.AttendanceSummary
+import com.example.domain.CourseAlertInput
+import com.example.domain.CriticalAlert
+import com.example.domain.CriticalAlertEvaluator
+import com.example.domain.GradeCalculator
 import com.example.notifications.ReminderScheduler
 import com.example.widget.ScholarWidgetUpdater
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDate
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -51,6 +58,7 @@ data class TaskDashboardState(
     val completedTodayTasks: List<TaskWithSubtasks> = emptyList(),
     val todayClasses: List<TodayClassItem> = emptyList(),
     val upcomingExamsCount: Int = 0,
+    val criticalAlerts: List<CriticalAlert> = emptyList(),
     val preferences: UserPreferences = UserPreferences(),
     val lastCompletedTask: TaskEntity? = null,
     val isLoading: Boolean = true,
@@ -79,9 +87,10 @@ class TaskViewModel @Inject constructor(
     val uiState: StateFlow<TaskDashboardState> = combine(
         baseDataFlow,
         repository.exams,
+        repository.assessments,
         prefsRepo.preferencesFlow,
         _lastCompleted,
-    ) { base, exams, prefs, lastDone ->
+    ) { base, exams, assessments, prefs, lastDone ->
         val (semester, courses, slots, attendance, tasks) = base
         val today = LocalDate.now()
         val todayEpoch = today.toEpochDay()
@@ -117,11 +126,31 @@ class TaskViewModel @Inject constructor(
                     course = course,
                     slot = slot,
                     todayStatus = todayRecord?.status,
-                    attendanceSummary = AttendanceCalculator.calculate(courseAttendance, course.attendanceTargetPercent),
+                    attendanceSummary = AttendanceCalculator.calculate(
+                        records = courseAttendance,
+                        targetPercent = course.attendanceTargetPercent,
+                        minimumPercent = course.attendanceMinimumPercent.coerceIn(30, course.attendanceTargetPercent),
+                    ),
                 )
             }
 
         val upcomingExams = exams.count { it.dateEpochDay in todayEpoch..(todayEpoch + 7) }
+
+        val assessByCourse = assessments.groupBy { it.courseId }
+        val criticalAlerts = CriticalAlertEvaluator.evaluate(
+            courses.map { course ->
+                val courseAtt = attendanceByCourse[course.id].orEmpty()
+                CourseAlertInput(
+                    course = course,
+                    attendance = AttendanceCalculator.calculate(
+                        records = courseAtt,
+                        targetPercent = course.attendanceTargetPercent,
+                        minimumPercent = course.attendanceMinimumPercent.coerceIn(30, course.attendanceTargetPercent),
+                    ),
+                    gradeSummary = GradeCalculator.calculateCourseGrade(course.id, assessByCourse[course.id].orEmpty()),
+                )
+            },
+        )
 
         TaskDashboardState(
             activeSemester = semester,
@@ -133,15 +162,18 @@ class TaskViewModel @Inject constructor(
             completedTodayTasks = completedToday,
             todayClasses = todayClasses,
             upcomingExamsCount = upcomingExams,
+            criticalAlerts = criticalAlerts,
             preferences = prefs,
             lastCompletedTask = lastDone,
             isLoading = false,
         )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = TaskDashboardState(),
-    )
+    }.distinctUntilChanged()
+        .flowOn(Dispatchers.Default)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = TaskDashboardState(),
+        )
 
     fun toggleTaskCompletion(task: TaskEntity) {
         viewModelScope.launch {
@@ -249,6 +281,69 @@ class TaskViewModel @Inject constructor(
         viewModelScope.launch {
             reminderScheduler.cancelTaskReminder(taskId)
             repository.deleteTask(taskId)
+            ScholarWidgetUpdater.requestUpdate(appContext)
+        }
+    }
+
+    fun bulkSetTasksCompleted(taskIds: Set<Long>, markDone: Boolean) {
+        if (taskIds.isEmpty()) return
+        viewModelScope.launch {
+            val targets = uiState.value.allTasks.map { it.task }.filter { it.id in taskIds }
+            if (targets.isEmpty()) return@launch
+            val updated = repository.completeTasks(targets, markDone)
+            updated.forEach { task ->
+                if (markDone) {
+                    reminderScheduler.cancelTaskReminder(task.id)
+                } else if (task.reminderMinutesBefore != null) {
+                    reminderScheduler.scheduleTaskReminder(task)
+                }
+            }
+            ScholarWidgetUpdater.requestUpdate(appContext)
+        }
+    }
+
+    fun bulkRescheduleTasks(taskIds: Set<Long>, newEpochDay: Long?) {
+        if (taskIds.isEmpty()) return
+        viewModelScope.launch {
+            val targets = uiState.value.allTasks.map { it.task }.filter { it.id in taskIds }
+            if (targets.isEmpty()) return@launch
+            val updated = repository.rescheduleTasks(targets, newEpochDay)
+            updated.forEach { task ->
+                if (task.status != TaskStatus.DONE && task.reminderMinutesBefore != null && task.dueDateEpochDay != null) {
+                    reminderScheduler.scheduleTaskReminder(task)
+                } else {
+                    reminderScheduler.cancelTaskReminder(task.id)
+                }
+            }
+            ScholarWidgetUpdater.requestUpdate(appContext)
+        }
+    }
+
+    fun bulkUpdateTasksPriority(taskIds: Set<Long>, priority: TaskPriority) {
+        if (taskIds.isEmpty()) return
+        viewModelScope.launch {
+            val targets = uiState.value.allTasks.map { it.task }.filter { it.id in taskIds }
+            if (targets.isEmpty()) return@launch
+            repository.updateTasksPriority(targets, priority)
+            ScholarWidgetUpdater.requestUpdate(appContext)
+        }
+    }
+
+    fun bulkAssignTasksCourse(taskIds: Set<Long>, courseId: Long?) {
+        if (taskIds.isEmpty()) return
+        viewModelScope.launch {
+            val targets = uiState.value.allTasks.map { it.task }.filter { it.id in taskIds }
+            if (targets.isEmpty()) return@launch
+            repository.assignTasksCourse(targets, courseId)
+            ScholarWidgetUpdater.requestUpdate(appContext)
+        }
+    }
+
+    fun bulkDeleteTasks(taskIds: Set<Long>) {
+        if (taskIds.isEmpty()) return
+        viewModelScope.launch {
+            taskIds.forEach { reminderScheduler.cancelTaskReminder(it) }
+            repository.deleteTasks(taskIds)
             ScholarWidgetUpdater.requestUpdate(appContext)
         }
     }

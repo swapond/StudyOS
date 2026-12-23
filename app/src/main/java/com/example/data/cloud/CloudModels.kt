@@ -254,10 +254,12 @@ data class CloudExam(
     val startMinuteOfDay: Long = 540L,
     val durationMinutes: Long = 120L,
     val location: String = "",
-    val weightPercent: Double = 25.0,
+    val weightPercent: Double = 0.0,
     val maxScore: Double = 100.0,
     val earnedScore: Double? = null,
     val syllabusScope: String = "",
+    val reminderMinutesBefore: Long? = 1440L,
+    val selectedTopicIdsCsv: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null,
 ) {
@@ -274,6 +276,8 @@ data class CloudExam(
         maxScore = maxScore.toFloat().coerceIn(1f, 10000f),
         earnedScore = earnedScore?.toFloat()?.coerceIn(0f, 10000f),
         syllabusScope = syllabusScope,
+        reminderMinutesBefore = reminderMinutesBefore?.toInt(),
+        selectedTopicIdsCsv = selectedTopicIdsCsv,
     )
 }
 

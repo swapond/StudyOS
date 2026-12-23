@@ -1,44 +1,28 @@
 package com.example.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Send
-import androidx.compose.material.icons.outlined.Alarm
-import androidx.compose.material.icons.outlined.CalendarToday
-import androidx.compose.material.icons.outlined.Class
-import androidx.compose.material.icons.outlined.Flag
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material3.Button
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material.icons.rounded.Class
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.NotificationsNone
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,25 +30,30 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import com.example.core.designsystem.tokens.ScholarShapeTokens
 import com.example.data.local.CourseEntity
 import com.example.data.local.RecurrenceRule
 import com.example.data.local.TaskPriority
 import com.example.data.local.TaskType
 import com.example.domain.QuickAddParser
+import com.example.domain.formatEpochDayFull
 import com.example.domain.formatEpochDayRelative
 import com.example.domain.formatMinuteOfDay
 import com.example.ui.theme.CourseColor
 import com.example.ui.theme.LocalScholarColors
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneOffset
+
+private enum class QuickAddPicker {
+    NONE,
+    PRIORITY,
+    REMINDER,
+    REPEAT,
+    COURSE,
+    CATEGORY,
+}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -88,19 +77,33 @@ fun QuickAddSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val focusRequester = remember { FocusRequester() }
     val semantic = LocalScholarColors.current
+    val palette = rememberTaskEditorPalette()
+    val accent = MaterialTheme.colorScheme.primary
     val todayEpoch = remember { LocalDate.now().toEpochDay() }
 
     var rawInput by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
-    var showMoreOptions by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
+    var showTimePicker by remember { mutableStateOf(false) }
+    var activePicker by remember { mutableStateOf(QuickAddPicker.NONE) }
 
-    // Manual overrides (null means defer to parsed token or default)
+    // Manual selections with explicit override flags so parsed tokens work immediately
+    // while explicit picker choices are always respected afterwards.
     var manualCourseId by remember { mutableStateOf(initialCourseId) }
+    var hasManualCourse by remember { mutableStateOf(false) }
+
     var manualDateEpoch by remember { mutableStateOf(initialDateEpochDay) }
+    var hasManualDate by remember { mutableStateOf(false) }
+
     var manualMinuteOfDay by remember { mutableStateOf<Int?>(null) }
-    var manualPriority by remember { mutableStateOf<TaskPriority?>(null) }
-    var manualType by remember { mutableStateOf<TaskType?>(null) }
+    var hasManualTime by remember { mutableStateOf(false) }
+
+    var manualPriority by remember { mutableStateOf(TaskPriority.NONE) }
+    var hasManualPriority by remember { mutableStateOf(false) }
+
+    var manualType by remember { mutableStateOf(TaskType.GENERAL) }
+    var hasManualType by remember { mutableStateOf(false) }
+
     var reminderMinutes by remember { mutableStateOf<Int?>(null) }
     var recurrence by remember { mutableStateOf(RecurrenceRule.NONE) }
 
@@ -108,11 +111,40 @@ fun QuickAddSheet(
         QuickAddParser.parse(rawInput, courses)
     }
 
-    val effectiveCourseId = parsed.matchedCourse?.id ?: manualCourseId
-    val effectiveDate = parsed.dueDateEpochDay ?: manualDateEpoch
-    val effectiveMinute = parsed.dueMinuteOfDay ?: manualMinuteOfDay
-    val effectivePriority = parsed.priority ?: manualPriority ?: TaskPriority.NONE
-    val effectiveType = parsed.taskType ?: manualType ?: TaskType.GENERAL
+    val effectiveCourseId = if (hasManualCourse) manualCourseId else (parsed.matchedCourse?.id ?: manualCourseId)
+    val effectiveDate = if (hasManualDate) manualDateEpoch else (parsed.dueDateEpochDay ?: manualDateEpoch)
+    val effectiveMinute = if (hasManualTime) manualMinuteOfDay else (parsed.dueMinuteOfDay ?: manualMinuteOfDay)
+    val effectivePriority = if (hasManualPriority) manualPriority else (parsed.priority ?: manualPriority)
+    val effectiveType = if (hasManualType) manualType else (parsed.taskType ?: manualType)
+
+    val selectedCourse = remember(courses, effectiveCourseId) {
+        courses.firstOrNull { it.id == effectiveCourseId }
+    }
+    val courseDotColor = selectedCourse?.let { CourseColor.fromKey(it.colorKey).resolve(semantic.isDark) }
+
+    val priorityColor = when (effectivePriority) {
+        TaskPriority.HIGH -> semantic.critical
+        TaskPriority.MEDIUM -> semantic.warning
+        TaskPriority.LOW -> accent
+        TaskPriority.NONE -> palette.secondaryValueText
+    }
+
+    val dateDisplay = remember(effectiveDate, todayEpoch) {
+        effectiveDate?.let { epoch ->
+            val rel = formatEpochDayRelative(epoch, LocalDate.ofEpochDay(todayEpoch))
+            if (rel == "Today" || rel == "Tomorrow" || rel == "Yesterday") {
+                "$rel (${formatEpochDayFull(epoch)})"
+            } else {
+                formatEpochDayFull(epoch)
+            }
+        } ?: "No Date"
+    }
+
+    val statusLabel = when {
+        parsed.tokensMatched.isNotEmpty() -> "Smart tokens detected"
+        rawInput.isNotBlank() || notes.isNotBlank() -> "Unsaved draft"
+        else -> "Not saved yet"
+    }
 
     LaunchedEffect(Unit) {
         runCatching { focusRequester.requestFocus() }
@@ -123,7 +155,7 @@ fun QuickAddSheet(
         if (finalTitle.isBlank()) return
         onCreateTask(
             finalTitle,
-            notes,
+            notes.trim(),
             effectiveCourseId,
             effectiveDate,
             effectiveMinute,
@@ -138,256 +170,299 @@ fun QuickAddSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        shape = ScholarShapeTokens.SheetTop,
+        containerColor = palette.sheetBackground,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .imePadding()
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 20.dp),
+                .navigationBarsPadding(),
         ) {
-            OutlinedTextField(
-                value = rawInput,
-                onValueChange = { rawInput = it },
-                placeholder = {
-                    Text(
-                        "e.g. CS 301 Lab report tomorrow 5pm !high",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { submit() }),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(focusRequester)
-                    .testTag("quick_add_title_input"),
+            TaskEditorHeader(
+                title = "New Task",
+                statusLabel = statusLabel,
+                statusHighlighted = parsed.tokensMatched.isNotEmpty() || rawInput.isNotBlank(),
+                canSave = rawInput.isNotBlank(),
+                onClose = onDismiss,
+                onSave = ::submit,
+                saveTestTag = "quick_add_submit_button",
+                saveContentDescription = "Create task",
+                palette = palette,
             )
 
-            if (parsed.tokensMatched.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    parsed.tokensMatched.forEach { token ->
-                        StatusPill(
-                            text = "Detected: $token",
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Quick horizontal action bar (Date, Course, Priority, Reminder, More)
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 8.dp, bottom = 28.dp),
             ) {
-                FilterChip(
-                    selected = effectiveDate == todayEpoch,
-                    onClick = { manualDateEpoch = todayEpoch },
-                    label = { Text("Today") },
-                    leadingIcon = {
-                        Icon(Icons.Outlined.CalendarToday, contentDescription = null, modifier = Modifier.size(16.dp))
-                    },
-                )
-                FilterChip(
-                    selected = effectiveDate == todayEpoch + 1,
-                    onClick = { manualDateEpoch = todayEpoch + 1 },
-                    label = { Text("Tomorrow") },
-                )
-                FilterChip(
-                    selected = effectiveDate != null && effectiveDate > todayEpoch + 1,
-                    onClick = { showDatePicker = true },
-                    label = {
-                        Text(
-                            if (effectiveDate != null && effectiveDate > todayEpoch + 1) {
-                                formatEpochDayRelative(effectiveDate)
-                            } else {
-                                "Pick Date"
-                            },
-                        )
-                    },
-                )
-                FilterChip(
-                    selected = effectiveDate == null,
-                    onClick = { manualDateEpoch = null },
-                    label = { Text("Inbox") },
-                )
-                FilterChip(
-                    selected = effectivePriority != TaskPriority.NONE,
-                    onClick = {
-                        manualPriority = when (effectivePriority) {
-                            TaskPriority.NONE -> TaskPriority.LOW
-                            TaskPriority.LOW -> TaskPriority.MEDIUM
-                            TaskPriority.MEDIUM -> TaskPriority.HIGH
-                            TaskPriority.HIGH -> TaskPriority.NONE
+                // Borderless grouped Title + Notes card with inline smart-token pills
+                TaskEditorTitleNotesCard(
+                    title = rawInput,
+                    onTitleChange = { rawInput = it },
+                    titlePlaceholder = "e.g. CS 301 Lab tomorrow 5pm !high",
+                    notes = notes,
+                    onNotesChange = { notes = it },
+                    notesPlaceholder = "Notes",
+                    palette = palette,
+                    titleTestTag = "quick_add_title_input",
+                    titleFocusRequester = focusRequester,
+                    onTitleDone = { submit() },
+                    detectedContent = if (parsed.tokensMatched.isNotEmpty()) {
+                        {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                parsed.tokensMatched.forEach { token ->
+                                    StatusPill(
+                                        text = token,
+                                        color = accent,
+                                    )
+                                }
+                            }
                         }
-                    },
-                    label = { Text(if (effectivePriority == TaskPriority.NONE) "Priority" else effectivePriority.label) },
-                    leadingIcon = {
-                        Icon(Icons.Outlined.Flag, contentDescription = null, modifier = Modifier.size(16.dp))
+                    } else {
+                        null
                     },
                 )
-                FilterChip(
-                    selected = reminderMinutes != null,
-                    onClick = {
-                        reminderMinutes = when (reminderMinutes) {
-                            null -> 30
-                            30 -> 60
-                            else -> null
-                        }
-                    },
-                    label = {
-                        Text(
-                            when (reminderMinutes) {
-                                null -> "Remind"
-                                30 -> "30m before"
-                                else -> "1h before"
-                            },
-                        )
-                    },
-                    leadingIcon = {
-                        Icon(Icons.Outlined.Alarm, contentDescription = null, modifier = Modifier.size(16.dp))
-                    },
-                )
-            }
 
-            // Course selector strip
-            if (courses.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    courses.forEach { course ->
-                        val selected = effectiveCourseId == course.id
-                        val cColor = CourseColor.fromKey(course.colorKey).resolve(semantic.isDark)
-                        FilterChip(
-                            selected = selected,
-                            onClick = {
-                                manualCourseId = if (selected) null else course.id
-                            },
-                            label = { Text(course.code) },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Outlined.Class,
-                                    contentDescription = null,
-                                    tint = cColor,
-                                    modifier = Modifier.size(15.dp),
-                                )
-                            },
-                        )
-                    }
-                }
-            }
+                Spacer(modifier = Modifier.height(20.dp))
 
-            AnimatedVisibility(visible = showMoreOptions) {
-                Column(modifier = Modifier.padding(top = 10.dp)) {
-                    OutlinedTextField(
-                        value = notes,
-                        onValueChange = { notes = it },
-                        label = { Text("Notes / description") },
-                        maxLines = 3,
-                        modifier = Modifier.fillMaxWidth(),
+                // Scheduling group: Date, Time, Reminder, Repeat
+                TaskEditorSectionLabel(text = "Schedule", palette = palette)
+                TaskEditorCard(palette = palette) {
+                    TaskEditorPropertyRow(
+                        icon = Icons.Rounded.CalendarToday,
+                        iconTint = semantic.critical,
+                        label = "Date",
+                        value = dateDisplay,
+                        emphasizeValue = effectiveDate != null,
+                        valueColor = if (effectiveDate != null) palette.primaryText else palette.secondaryValueText,
+                        onClick = { showDatePicker = true },
+                        palette = palette,
+                        testTag = "quick_add_date_row",
                     )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text("Category", style = MaterialTheme.typography.labelMedium, color = semantic.secondaryText)
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        TaskType.entries.forEach { type ->
-                            FilterChip(
-                                selected = effectiveType == type,
-                                onClick = { manualType = type },
-                                label = { Text(type.label) },
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("Time & Repeat", style = MaterialTheme.typography.labelMedium, color = semantic.secondaryText)
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        listOf(9 * 60, 14 * 60, 18 * 60, 21 * 60).forEach { min ->
-                            FilterChip(
-                                selected = effectiveMinute == min,
-                                onClick = { manualMinuteOfDay = if (effectiveMinute == min) null else min },
-                                label = { Text(formatMinuteOfDay(min)) },
-                            )
-                        }
-                        RecurrenceRule.entries.forEach { rule ->
-                            FilterChip(
-                                selected = recurrence == rule,
-                                onClick = { recurrence = rule },
-                                label = { Text(if (rule == RecurrenceRule.NONE) "No Repeat" else rule.label) },
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(onClick = { showMoreOptions = !showMoreOptions }) {
-                    Icon(Icons.Outlined.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(if (showMoreOptions) "Fewer options" else "More options")
+                    TaskEditorRowDivider(palette = palette)
+                    TaskEditorPropertyRow(
+                        icon = Icons.Rounded.Schedule,
+                        iconTint = accent,
+                        label = "Time",
+                        value = effectiveMinute?.let { formatMinuteOfDay(it) } ?: "All Day",
+                        emphasizeValue = effectiveMinute != null,
+                        valueColor = if (effectiveMinute != null) palette.primaryText else palette.secondaryValueText,
+                        onClick = { showTimePicker = true },
+                        palette = palette,
+                        testTag = "quick_add_time_row",
+                    )
+                    TaskEditorRowDivider(palette = palette)
+                    TaskEditorPropertyRow(
+                        icon = Icons.Rounded.NotificationsNone,
+                        iconTint = semantic.warning,
+                        label = "Reminder",
+                        value = formatReminderLabel(reminderMinutes),
+                        emphasizeValue = reminderMinutes != null,
+                        valueColor = if (reminderMinutes != null) palette.primaryText else palette.secondaryValueText,
+                        onClick = { activePicker = QuickAddPicker.REMINDER },
+                        palette = palette,
+                        testTag = "quick_add_reminder_row",
+                    )
+                    TaskEditorRowDivider(palette = palette)
+                    TaskEditorPropertyRow(
+                        icon = Icons.Rounded.Repeat,
+                        iconTint = semantic.success,
+                        label = "Repeat",
+                        value = recurrence.label,
+                        emphasizeValue = recurrence != RecurrenceRule.NONE,
+                        valueColor = if (recurrence != RecurrenceRule.NONE) palette.primaryText else palette.secondaryValueText,
+                        onClick = { activePicker = QuickAddPicker.REPEAT },
+                        palette = palette,
+                        testTag = "quick_add_repeat_row",
+                    )
                 }
 
-                Button(
-                    onClick = { submit() },
-                    enabled = rawInput.isNotBlank(),
-                    modifier = Modifier.testTag("quick_add_submit_button"),
-                ) {
-                    Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Add Task")
+                Spacer(modifier = Modifier.height(20.dp))
+
+                // Details group: Priority, Course, Category
+                TaskEditorSectionLabel(text = "Details", palette = palette)
+                TaskEditorCard(palette = palette) {
+                    TaskEditorPropertyRow(
+                        icon = Icons.Rounded.Flag,
+                        iconTint = if (effectivePriority == TaskPriority.NONE) palette.secondaryValueText else priorityColor,
+                        label = "Priority",
+                        value = effectivePriority.label,
+                        emphasizeValue = effectivePriority != TaskPriority.NONE,
+                        valueColor = if (effectivePriority != TaskPriority.NONE) priorityColor else palette.secondaryValueText,
+                        onClick = { activePicker = QuickAddPicker.PRIORITY },
+                        palette = palette,
+                        testTag = "quick_add_priority_row",
+                    )
+                    if (courses.isNotEmpty()) {
+                        TaskEditorRowDivider(palette = palette)
+                        TaskEditorPropertyRow(
+                            icon = Icons.Rounded.Class,
+                            iconTint = courseDotColor ?: accent,
+                            label = "Course",
+                            value = selectedCourse?.code ?: "None",
+                            emphasizeValue = selectedCourse != null,
+                            valueColor = if (selectedCourse != null) palette.primaryText else palette.secondaryValueText,
+                            trailingDotColor = courseDotColor,
+                            onClick = { activePicker = QuickAddPicker.COURSE },
+                            palette = palette,
+                            testTag = "quick_add_course_row",
+                        )
+                    }
+                    TaskEditorRowDivider(palette = palette)
+                    TaskEditorPropertyRow(
+                        icon = Icons.Rounded.FolderOpen,
+                        iconTint = accent,
+                        label = "Category",
+                        value = effectiveType.label,
+                        emphasizeValue = effectiveType != TaskType.GENERAL,
+                        valueColor = if (effectiveType != TaskType.GENERAL) palette.primaryText else palette.secondaryValueText,
+                        onClick = { activePicker = QuickAddPicker.CATEGORY },
+                        palette = palette,
+                        testTag = "quick_add_category_row",
+                    )
                 }
             }
         }
     }
 
     if (showDatePicker) {
-        val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = (effectiveDate ?: todayEpoch).let {
-                LocalDate.ofEpochDay(it).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli()
+        TaskEditorDatePickerDialog(
+            initialEpochDay = effectiveDate,
+            onSelectDate = { selected ->
+                manualDateEpoch = selected
+                hasManualDate = true
+                if (selected == null) {
+                    manualMinuteOfDay = null
+                    hasManualTime = true
+                }
             },
+            onDismiss = { showDatePicker = false },
+            palette = palette,
         )
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        datePickerState.selectedDateMillis?.let { millis ->
-                            manualDateEpoch = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay()
-                        }
-                        showDatePicker = false
-                    },
-                ) { Text("Set Date") }
+    }
+
+    if (showTimePicker) {
+        TaskEditorTimePickerDialog(
+            initialMinuteOfDay = effectiveMinute,
+            onSelectMinute = { minute ->
+                manualMinuteOfDay = minute
+                hasManualTime = true
+                if (minute != null && effectiveDate == null) {
+                    manualDateEpoch = todayEpoch
+                    hasManualDate = true
+                }
             },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
-            },
-        ) {
-            DatePicker(state = datePickerState)
+            onDismiss = { showTimePicker = false },
+            palette = palette,
+        )
+    }
+
+    when (activePicker) {
+        QuickAddPicker.PRIORITY -> {
+            TaskEditorSelectionSheet(
+                title = "Priority",
+                options = TaskPriority.entries.map { p ->
+                    TaskEditorOption(
+                        value = p,
+                        label = p.label,
+                        dotColor = when (p) {
+                            TaskPriority.HIGH -> semantic.critical
+                            TaskPriority.MEDIUM -> semantic.warning
+                            TaskPriority.LOW -> accent
+                            TaskPriority.NONE -> palette.secondaryValueText
+                        },
+                    )
+                },
+                selectedValue = effectivePriority,
+                onSelect = {
+                    manualPriority = it
+                    hasManualPriority = true
+                },
+                onDismiss = { activePicker = QuickAddPicker.NONE },
+                palette = palette,
+            )
         }
+
+        QuickAddPicker.REMINDER -> {
+            TaskEditorSelectionSheet(
+                title = "Reminder",
+                options = TaskReminderOptions.map { min ->
+                    TaskEditorOption(
+                        value = min,
+                        label = formatReminderLabel(min),
+                    )
+                },
+                selectedValue = reminderMinutes,
+                onSelect = { reminderMinutes = it },
+                onDismiss = { activePicker = QuickAddPicker.NONE },
+                palette = palette,
+            )
+        }
+
+        QuickAddPicker.REPEAT -> {
+            TaskEditorSelectionSheet(
+                title = "Repeat",
+                options = RecurrenceRule.entries.map { rule ->
+                    TaskEditorOption(
+                        value = rule,
+                        label = rule.label,
+                    )
+                },
+                selectedValue = recurrence,
+                onSelect = { recurrence = it },
+                onDismiss = { activePicker = QuickAddPicker.NONE },
+                palette = palette,
+            )
+        }
+
+        QuickAddPicker.COURSE -> {
+            TaskEditorSelectionSheet(
+                title = "Course",
+                options = listOf(
+                    TaskEditorOption<Long?>(value = null, label = "None"),
+                ) + courses.map { c ->
+                    TaskEditorOption(
+                        value = c.id,
+                        label = c.code,
+                        subtitle = c.name,
+                        dotColor = CourseColor.fromKey(c.colorKey).resolve(semantic.isDark),
+                    )
+                },
+                selectedValue = effectiveCourseId,
+                onSelect = {
+                    manualCourseId = it
+                    hasManualCourse = true
+                },
+                onDismiss = { activePicker = QuickAddPicker.NONE },
+                palette = palette,
+            )
+        }
+
+        QuickAddPicker.CATEGORY -> {
+            TaskEditorSelectionSheet(
+                title = "Category",
+                options = TaskType.entries.map { t ->
+                    TaskEditorOption(
+                        value = t,
+                        label = t.label,
+                    )
+                },
+                selectedValue = effectiveType,
+                onSelect = {
+                    manualType = it
+                    hasManualType = true
+                },
+                onDismiss = { activePicker = QuickAddPicker.NONE },
+                palette = palette,
+            )
+        }
+
+        QuickAddPicker.NONE -> Unit
     }
 }

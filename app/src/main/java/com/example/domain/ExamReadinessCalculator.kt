@@ -22,6 +22,30 @@ data class ExamReadiness(
 
 object ExamReadinessCalculator {
 
+    /**
+     * Resolves the syllabus topics linked to [exam].
+     * When the exam specifies selected topic IDs that match the course syllabus,
+     * only those topics are used; otherwise all [courseTopics] are used.
+     */
+    fun resolveScopedTopics(
+        exam: ExamEntity,
+        courseTopics: List<SyllabusTopicEntity>,
+    ): List<SyllabusTopicEntity> {
+        val selectedIds = exam.selectedTopicIds()
+        if (selectedIds.isEmpty()) return courseTopics
+        val matched = courseTopics.filter { it.id in selectedIds }
+        return matched.ifEmpty { courseTopics }
+    }
+
+    /**
+     * Splits custom exam-specific topics stored in [syllabusScope] (newline- or comma-separated).
+     */
+    fun parseCustomTopics(syllabusScope: String): List<String> = syllabusScope
+        .split('\n', ',')
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .distinct()
+
     fun calculate(
         exam: ExamEntity,
         courseTopics: List<SyllabusTopicEntity>,
@@ -30,11 +54,12 @@ object ExamReadinessCalculator {
         todayEpochDay: Long = LocalDate.now().toEpochDay(),
     ): ExamReadiness {
         val daysRemaining = exam.dateEpochDay - todayEpochDay
+        val scopedTopics = resolveScopedTopics(exam, courseTopics)
 
-        val syllabusScore = if (courseTopics.isEmpty()) {
+        val syllabusScore = if (scopedTopics.isEmpty()) {
             0.5f
         } else {
-            courseTopics.map { it.masteryLevel.weight }.average().toFloat()
+            scopedTopics.map { it.masteryLevel.weight }.average().toFloat()
         }
 
         val linkedTasks = allTasks.filter {
@@ -61,7 +86,9 @@ object ExamReadinessCalculator {
     }
 
     /**
-     * Generates balanced revision tasks across days remaining before [exam] for unmastered syllabus topics.
+     * Generates balanced revision tasks across days remaining before [exam].
+     * Uses selected linked syllabus topics (falling back to all course topics when none selected)
+     * and includes any custom exam-specific topics specified in [exam.syllabusScope].
      */
     fun generateStudyPlanTasks(
         exam: ExamEntity,
@@ -69,12 +96,24 @@ object ExamReadinessCalculator {
         courseTopics: List<SyllabusTopicEntity>,
         todayEpochDay: Long = LocalDate.now().toEpochDay(),
     ): List<TaskEntity> {
-        val candidates = courseTopics
+        val selectedIds = exam.selectedTopicIds()
+        val hasExplicitSelection = selectedIds.isNotEmpty()
+        val scopedTopics = resolveScopedTopics(exam, courseTopics)
+        val unmasteredTopics = scopedTopics
             .filter { it.masteryLevel != MasteryLevel.MASTERED }
             .sortedBy { it.masteryLevel.weight }
 
+        val customTopics = if (hasExplicitSelection || courseTopics.isEmpty()) {
+            val existingTitlesLower = scopedTopics.map { it.title.trim().lowercase() }.toSet()
+            parseCustomTopics(exam.syllabusScope).filter { it.lowercase() !in existingTitlesLower }
+        } else {
+            emptyList()
+        }
+
+        val totalItems = unmasteredTopics.size + customTopics.size
         val daysAvailable = (exam.dateEpochDay - todayEpochDay).coerceAtLeast(1L)
-        if (candidates.isEmpty()) {
+
+        if (totalItems == 0) {
             val reviewDay = (exam.dateEpochDay - 1).coerceAtLeast(todayEpochDay)
             return listOf(
                 TaskEntity(
@@ -95,8 +134,10 @@ object ExamReadinessCalculator {
 
         val generated = mutableListOf<TaskEntity>()
         val spreadDays = (daysAvailable - 1).coerceAtLeast(1L)
-        candidates.forEachIndexed { index, topic ->
-            val offset = if (candidates.size == 1) 0L else (index * spreadDays) / candidates.size
+        var index = 0
+
+        unmasteredTopics.forEach { topic ->
+            val offset = if (totalItems == 1) 0L else (index * spreadDays) / totalItems
             val dueDay = (todayEpochDay + offset).coerceAtMost(exam.dateEpochDay - 1).coerceAtLeast(todayEpochDay)
             generated += TaskEntity(
                 title = "$courseCode · Revise: ${topic.title}",
@@ -106,13 +147,38 @@ object ExamReadinessCalculator {
                 syllabusTopicId = topic.id,
                 dueDateEpochDay = dueDay,
                 dueMinuteOfDay = 18 * 60 + ((index % 3) * 60),
-                priority = if (topic.masteryLevel == MasteryLevel.NOT_STARTED) TaskPriority.HIGH else TaskPriority.MEDIUM,
+                priority = when (topic.masteryLevel) {
+                    MasteryLevel.NOT_STARTED, MasteryLevel.NEEDS_REVIEW -> TaskPriority.HIGH
+                    MasteryLevel.LEARNING, MasteryLevel.FAMILIAR -> TaskPriority.MEDIUM
+                    MasteryLevel.MASTERED -> TaskPriority.LOW
+                },
                 isImportant = true,
                 isUrgent = daysAvailable <= 4,
                 taskType = TaskType.EXAM_REVISION,
                 estimatedMinutes = topic.estimatedMinutes.coerceIn(25, 90),
             )
+            index++
         }
+
+        customTopics.forEach { customTitle ->
+            val offset = if (totalItems == 1) 0L else (index * spreadDays) / totalItems
+            val dueDay = (todayEpochDay + offset).coerceAtMost(exam.dateEpochDay - 1).coerceAtLeast(todayEpochDay)
+            generated += TaskEntity(
+                title = "$courseCode · Revise: $customTitle",
+                notes = "Custom exam topic for ${exam.title}",
+                courseId = exam.courseId,
+                examId = exam.id,
+                dueDateEpochDay = dueDay,
+                dueMinuteOfDay = 18 * 60 + ((index % 3) * 60),
+                priority = TaskPriority.MEDIUM,
+                isImportant = true,
+                isUrgent = daysAvailable <= 4,
+                taskType = TaskType.EXAM_REVISION,
+                estimatedMinutes = 45,
+            )
+            index++
+        }
+
         return generated
     }
 }

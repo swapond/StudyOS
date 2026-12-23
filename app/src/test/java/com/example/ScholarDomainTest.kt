@@ -48,15 +48,49 @@ class ScholarDomainTest {
         val sumHigh = AttendanceCalculator.calculate(recordsHigh, targetPercent = 75)
         assertEquals(2, sumHigh.safeSkipsRemaining)
 
-        // 6 present, 4 absent -> 60% vs 75% target -> need ceil((7.5 - 6)/0.25) = 6 classes
-        val recordsLow = (1..6).map {
+        // 6 present, 4 absent -> 60% vs 60% minimum / 75% safety target -> CAUTION (eligible), needs 6 classes for 75%
+        val records60 = (1..6).map {
             AttendanceRecordEntity(courseId = 1, dateEpochDay = it.toLong(), status = AttendanceStatus.PRESENT)
         } + (7..10).map {
             AttendanceRecordEntity(courseId = 1, dateEpochDay = it.toLong(), status = AttendanceStatus.ABSENT)
         }
-        val sumLow = AttendanceCalculator.calculate(recordsLow, targetPercent = 75)
-        assertEquals(AttendanceHealth.CRITICAL, sumLow.health)
-        assertEquals(6, sumLow.classesNeededToRecover)
+        val sum60 = AttendanceCalculator.calculate(records60, targetPercent = 75, minimumPercent = 60)
+        assertEquals(AttendanceHealth.CAUTION, sum60.health)
+        assertEquals(0, sum60.classesNeededForEligibility)
+        assertEquals(6, sum60.classesNeededToRecover)
+
+        // 5 present, 5 absent -> 50% < 60% minimum -> CRITICAL (ineligible)
+        val records50 = (1..5).map {
+            AttendanceRecordEntity(courseId = 1, dateEpochDay = it.toLong(), status = AttendanceStatus.PRESENT)
+        } + (6..10).map {
+            AttendanceRecordEntity(courseId = 1, dateEpochDay = it.toLong(), status = AttendanceStatus.ABSENT)
+        }
+        val sum50 = AttendanceCalculator.calculate(records50, targetPercent = 75, minimumPercent = 60)
+        assertEquals(AttendanceHealth.CRITICAL, sum50.health)
+        assertEquals(3, sum50.classesNeededForEligibility) // (5+3)/(10+3) = 8/13 = 61.5%
+        assertEquals(10, sum50.classesNeededToRecover)     // (5+10)/(10+10) = 15/20 = 75%
+
+        // Exact boundary 75% (6/8) -> SAFE green, 0 skips, 0 recovery
+        val records75 = (1..6).map {
+            AttendanceRecordEntity(courseId = 1, dateEpochDay = it.toLong(), status = AttendanceStatus.PRESENT)
+        } + (7..8).map {
+            AttendanceRecordEntity(courseId = 1, dateEpochDay = it.toLong(), status = AttendanceStatus.ABSENT)
+        }
+        val sum75 = AttendanceCalculator.calculate(records75, targetPercent = 75, minimumPercent = 60)
+        assertEquals(AttendanceHealth.SAFE, sum75.health)
+        assertEquals(0, sum75.safeSkipsRemaining)
+        assertEquals(0, sum75.classesNeededToRecover)
+
+        // IEEE 754 precision guard: 7/10 = 70% vs 80% target -> EXACTLY 5 classes (7+5)/(10+5) = 12/15 = 80%
+        val records70 = (1..7).map {
+            AttendanceRecordEntity(courseId = 1, dateEpochDay = it.toLong(), status = AttendanceStatus.PRESENT)
+        } + (8..10).map {
+            AttendanceRecordEntity(courseId = 1, dateEpochDay = it.toLong(), status = AttendanceStatus.ABSENT)
+        }
+        val sum70vs80 = AttendanceCalculator.calculate(records70, targetPercent = 80, minimumPercent = 60)
+        assertEquals(AttendanceHealth.CAUTION, sum70vs80.health)
+        assertEquals(5, sum70vs80.classesNeededToRecover)
+        assertEquals(1, sum70vs80.safeSkipsBeforeMinimum)
     }
 
     @Test
