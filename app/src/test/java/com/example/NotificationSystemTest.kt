@@ -169,6 +169,22 @@ class NotificationSystemTest {
         }
         assertEquals(NotificationTarget.Focus, NotificationTarget.fromIntent(focusIntent))
 
+        val generatedIntent = Intent()
+        NotificationTarget.Today.applyTo(generatedIntent)
+        assertEquals(NotificationTarget.Today, NotificationTarget.fromIntent(generatedIntent))
+
         assertNull(NotificationTarget.fromIntent(Intent()))
+        assertNull(
+            NotificationTarget.fromIntent(
+                Intent().putExtra(NotificationTarget.EXTRA_NAV_TARGET, "task"),
+            ),
+        )
+        assertNull(
+            NotificationTarget.fromIntent(
+                Intent()
+                    .putExtra(NotificationTarget.EXTRA_NAV_TARGET, "course")
+                    .putExtra(NotificationTarget.EXTRA_TARGET_ID, 0L),
+            ),
+        )
     }
 }

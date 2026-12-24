@@ -41,6 +41,13 @@ data class UserPreferences(
     val pomodoroBreakMinutes: Int = 5,
     val deepWorkMinutes: Int = 50,
     val remindersEnabled: Boolean = true,
+    val classRemindersEnabled: Boolean = true,
+    val attendanceRemindersEnabled: Boolean = true,
+    val criticalAttendanceAlertsEnabled: Boolean = true,
+    val focusAlertsEnabled: Boolean = true,
+    val quietHoursEnabled: Boolean = false,
+    val quietHoursStartMinutes: Int = 22 * 60,
+    val quietHoursEndMinutes: Int = 7 * 60,
     val dailyDigestEnabled: Boolean = true,
     val dailyDigestHour: Int = 8,
     val dailyDigestMinute: Int = 0,
@@ -69,6 +76,13 @@ class UserPreferencesRepository @Inject constructor(
         val POMODORO_BREAK_MINUTES = intPreferencesKey("pomodoro_break_minutes")
         val DEEP_WORK_MINUTES = intPreferencesKey("deep_work_minutes")
         val REMINDERS_ENABLED = booleanPreferencesKey("reminders_enabled")
+        val CLASS_REMINDERS_ENABLED = booleanPreferencesKey("class_reminders_enabled")
+        val ATTENDANCE_REMINDERS_ENABLED = booleanPreferencesKey("attendance_reminders_enabled")
+        val CRITICAL_ATTENDANCE_ALERTS_ENABLED = booleanPreferencesKey("critical_attendance_alerts_enabled")
+        val FOCUS_ALERTS_ENABLED = booleanPreferencesKey("focus_alerts_enabled")
+        val QUIET_HOURS_ENABLED = booleanPreferencesKey("quiet_hours_enabled")
+        val QUIET_HOURS_START_MINUTES = intPreferencesKey("quiet_hours_start_minutes")
+        val QUIET_HOURS_END_MINUTES = intPreferencesKey("quiet_hours_end_minutes")
         val DAILY_DIGEST_ENABLED = booleanPreferencesKey("daily_digest_enabled")
         val DAILY_DIGEST_HOUR = intPreferencesKey("daily_digest_hour")
         val DAILY_DIGEST_MINUTE = intPreferencesKey("daily_digest_minute")
@@ -102,6 +116,13 @@ class UserPreferencesRepository @Inject constructor(
                 pomodoroBreakMinutes = prefs[Keys.POMODORO_BREAK_MINUTES] ?: 5,
                 deepWorkMinutes = prefs[Keys.DEEP_WORK_MINUTES] ?: 50,
                 remindersEnabled = prefs[Keys.REMINDERS_ENABLED] ?: true,
+                classRemindersEnabled = prefs[Keys.CLASS_REMINDERS_ENABLED] ?: true,
+                attendanceRemindersEnabled = prefs[Keys.ATTENDANCE_REMINDERS_ENABLED] ?: true,
+                criticalAttendanceAlertsEnabled = prefs[Keys.CRITICAL_ATTENDANCE_ALERTS_ENABLED] ?: true,
+                focusAlertsEnabled = prefs[Keys.FOCUS_ALERTS_ENABLED] ?: true,
+                quietHoursEnabled = prefs[Keys.QUIET_HOURS_ENABLED] ?: false,
+                quietHoursStartMinutes = prefs[Keys.QUIET_HOURS_START_MINUTES] ?: 22 * 60,
+                quietHoursEndMinutes = prefs[Keys.QUIET_HOURS_END_MINUTES] ?: 7 * 60,
                 dailyDigestEnabled = prefs[Keys.DAILY_DIGEST_ENABLED] ?: true,
                 dailyDigestHour = prefs[Keys.DAILY_DIGEST_HOUR] ?: 8,
                 dailyDigestMinute = prefs[Keys.DAILY_DIGEST_MINUTE] ?: 0,
@@ -165,6 +186,30 @@ class UserPreferencesRepository @Inject constructor(
 
     suspend fun setRemindersEnabled(enabled: Boolean) {
         dataStore.edit { it[Keys.REMINDERS_ENABLED] = enabled }
+    }
+
+    suspend fun setClassRemindersEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.CLASS_REMINDERS_ENABLED] = enabled }
+    }
+
+    suspend fun setAttendanceRemindersEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.ATTENDANCE_REMINDERS_ENABLED] = enabled }
+    }
+
+    suspend fun setCriticalAttendanceAlertsEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.CRITICAL_ATTENDANCE_ALERTS_ENABLED] = enabled }
+    }
+
+    suspend fun setFocusAlertsEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.FOCUS_ALERTS_ENABLED] = enabled }
+    }
+
+    suspend fun setQuietHours(enabled: Boolean, startMinutes: Int, endMinutes: Int) {
+        dataStore.edit {
+            it[Keys.QUIET_HOURS_ENABLED] = enabled
+            it[Keys.QUIET_HOURS_START_MINUTES] = startMinutes.coerceIn(0, 1_439)
+            it[Keys.QUIET_HOURS_END_MINUTES] = endMinutes.coerceIn(0, 1_439)
+        }
     }
 
     suspend fun setDailyDigest(enabled: Boolean, hour: Int, minute: Int) {
