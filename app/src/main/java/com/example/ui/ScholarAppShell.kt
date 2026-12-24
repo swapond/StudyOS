@@ -1015,6 +1015,7 @@ fun ScholarAppShell(
                                             userDisplayName = user.displayName ?: "Student",
                                             userEmail = user.email,
                                             onRestoredFromCloud = {
+                                                taskViewModel.rescheduleReminders()
                                                 ScholarWidgetUpdater.requestUpdate(appContext)
                                             },
                                             onSignedOut = {

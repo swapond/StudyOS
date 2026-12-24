@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -41,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -77,6 +79,7 @@ import com.example.ui.theme.LocalScholarColors
 import com.example.ui.theme.LocalScholarSpacing
 import com.example.ui.viewmodel.TaskDashboardState
 import com.example.ui.viewmodel.TodayClassItem
+import com.example.ui.viewmodel.sortTodayClasses
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -296,27 +299,48 @@ fun TodayScreen(
                 // Today's Classes Schedule Strip (Layer A clean neutral cards)
                 if (state.todayClasses.isNotEmpty()) {
                     item {
+                        val orderedClasses = remember(state.todayClasses) {
+                            sortTodayClasses(state.todayClasses)
+                        }
+                        val classesRowState = rememberLazyListState()
+                        var markTrigger by remember { mutableIntStateOf(0) }
+
+                        LaunchedEffect(orderedClasses, markTrigger) {
+                            if (markTrigger > 0 && orderedClasses.any {
+                                    it.todayStatus != AttendanceStatus.PRESENT &&
+                                        it.todayStatus != AttendanceStatus.ABSENT
+                                }
+                            ) {
+                                classesRowState.animateScrollToItem(0)
+                            }
+                        }
+
                         Column(modifier = Modifier.padding(top = 8.dp, bottom = spacing.sectionGap)) {
                             ScholarSectionHeader(
                                 title = "Today's Classes",
-                                trailing = "${state.todayClasses.size}",
+                                trailing = "${orderedClasses.size}",
                                 modifier = Modifier.padding(horizontal = 18.dp),
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             LazyRow(
+                                state = classesRowState,
                                 contentPadding = PaddingValues(horizontal = 16.dp),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.testTag("today_classes_row"),
                             ) {
-                                items(state.todayClasses, key = { it.slot.id }) { classItem ->
+                                items(orderedClasses, key = { it.slot.id }) { classItem ->
                                     TodayClassCard(
                                         item = classItem,
                                         onOpenCourse = { onOpenCourse(classItem.course.id) },
                                         onMarkPresent = {
+                                            markTrigger++
                                             onLogClassAttendance(classItem.course.id, classItem.slot.id, AttendanceStatus.PRESENT)
                                         },
                                         onMarkAbsent = {
+                                            markTrigger++
                                             onLogClassAttendance(classItem.course.id, classItem.slot.id, AttendanceStatus.ABSENT)
                                         },
+                                        modifier = Modifier.animateItem(),
                                     )
                                 }
                             }
@@ -535,6 +559,7 @@ private fun TodayClassCard(
     onOpenCourse: () -> Unit,
     onMarkPresent: () -> Unit,
     onMarkAbsent: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val semantic = LocalScholarColors.current
     val cColor = CourseColor.fromKey(item.course.colorKey).resolve(semantic.isDark)
@@ -551,7 +576,9 @@ private fun TodayClassCard(
 
     Surface(
         onClick = onOpenCourse,
-        modifier = Modifier.width(244.dp),
+        modifier = modifier
+            .width(244.dp)
+            .testTag("today_class_card_${item.slot.id}"),
         shape = ScholarShapeTokens.Card,
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(0.75.dp, semantic.divider.copy(alpha = 0.72f)),
@@ -613,7 +640,10 @@ private fun TodayClassCard(
                 val absentSelected = item.todayStatus == AttendanceStatus.ABSENT
                 Surface(
                     onClick = onMarkPresent,
-                    modifier = Modifier.weight(1f).minimumInteractiveComponentSize(),
+                    modifier = Modifier
+                        .weight(1f)
+                        .minimumInteractiveComponentSize()
+                        .testTag("today_class_present_${item.slot.id}"),
                     shape = CircleShape,
                     color = if (presentSelected) semantic.successContainer else semantic.neutralControlSurface,
                     border = if (presentSelected) BorderStroke(1.dp, semantic.success) else null,
@@ -639,7 +669,10 @@ private fun TodayClassCard(
                 }
                 Surface(
                     onClick = onMarkAbsent,
-                    modifier = Modifier.weight(1f).minimumInteractiveComponentSize(),
+                    modifier = Modifier
+                        .weight(1f)
+                        .minimumInteractiveComponentSize()
+                        .testTag("today_class_absent_${item.slot.id}"),
                     shape = CircleShape,
                     color = if (absentSelected) semantic.criticalContainer else semantic.neutralControlSurface,
                     border = if (absentSelected) BorderStroke(1.dp, semantic.critical) else null,

@@ -46,7 +46,24 @@ data class TodayClassItem(
     val slot: ClassSlotEntity,
     val todayStatus: AttendanceStatus?,
     val attendanceSummary: AttendanceSummary,
+    val markedAtMillis: Long? = null,
 )
+
+fun sortTodayClasses(items: List<TodayClassItem>): List<TodayClassItem> =
+    items.sortedWith(
+        compareBy<TodayClassItem>(
+            { it.todayStatus == AttendanceStatus.PRESENT || it.todayStatus == AttendanceStatus.ABSENT },
+            {
+                if (it.todayStatus == AttendanceStatus.PRESENT || it.todayStatus == AttendanceStatus.ABSENT) {
+                    it.markedAtMillis ?: Long.MAX_VALUE
+                } else {
+                    0L
+                }
+            },
+            { it.slot.startMinuteOfDay },
+            { it.slot.id },
+        ),
+    )
 
 data class TaskDashboardState(
     val activeSemester: SemesterEntity? = null,
@@ -113,26 +130,28 @@ class TaskViewModel @Inject constructor(
         }
 
         val attendanceByCourse = attendance.groupBy { it.courseId }
-        val todayClasses = slots
-            .filter { it.dayOfWeek == todayDow && courseMap.containsKey(it.courseId) }
-            .sortedBy { it.startMinuteOfDay }
-            .map { slot ->
-                val course = courseMap.getValue(slot.courseId)
-                val courseAttendance = attendanceByCourse[course.id].orEmpty()
-                val todayRecord = courseAttendance.firstOrNull {
-                    it.dateEpochDay == todayEpoch && (it.slotId == null || it.slotId == slot.id)
-                }
-                TodayClassItem(
-                    course = course,
-                    slot = slot,
-                    todayStatus = todayRecord?.status,
-                    attendanceSummary = AttendanceCalculator.calculate(
-                        records = courseAttendance,
-                        targetPercent = course.attendanceTargetPercent,
-                        minimumPercent = course.attendanceMinimumPercent.coerceIn(30, course.attendanceTargetPercent),
-                    ),
-                )
-            }
+        val todayClasses = sortTodayClasses(
+            slots
+                .filter { it.dayOfWeek == todayDow && courseMap.containsKey(it.courseId) }
+                .map { slot ->
+                    val course = courseMap.getValue(slot.courseId)
+                    val courseAttendance = attendanceByCourse[course.id].orEmpty()
+                    val todayRecord = courseAttendance.firstOrNull {
+                        it.dateEpochDay == todayEpoch && (it.slotId == null || it.slotId == slot.id)
+                    }
+                    TodayClassItem(
+                        course = course,
+                        slot = slot,
+                        todayStatus = todayRecord?.status,
+                        attendanceSummary = AttendanceCalculator.calculate(
+                            records = courseAttendance,
+                            targetPercent = course.attendanceTargetPercent,
+                            minimumPercent = course.attendanceMinimumPercent.coerceIn(30, course.attendanceTargetPercent),
+                        ),
+                        markedAtMillis = todayRecord?.updatedAtMillis,
+                    )
+                },
+        )
 
         val upcomingExams = exams.count { it.dateEpochDay in todayEpoch..(todayEpoch + 7) }
 
@@ -383,6 +402,7 @@ class TaskViewModel @Inject constructor(
                 slotId = slotId,
                 status = status,
             )
+            reminderScheduler.maybeNotifyCriticalAttendance(courseId)
         }
     }
 
@@ -390,7 +410,14 @@ class TaskViewModel @Inject constructor(
         viewModelScope.launch {
             repository.loadSampleSemester()
             prefsRepo.markWelcomeDismissed()
+            reminderScheduler.rescheduleAll()
             ScholarWidgetUpdater.requestUpdate(appContext)
+        }
+    }
+
+    fun rescheduleReminders() {
+        viewModelScope.launch {
+            reminderScheduler.rescheduleAll()
         }
     }
 

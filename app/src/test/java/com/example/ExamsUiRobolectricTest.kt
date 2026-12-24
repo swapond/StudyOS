@@ -210,7 +210,7 @@ class ExamsUiRobolectricTest {
         composeRule.onNodeWithTag("exam_date_row").assertIsDisplayed()
         composeRule.onNodeWithTag("exam_time_row").assertIsDisplayed()
         composeRule.onNodeWithTag("exam_reminder_row").assertIsDisplayed()
-        composeRule.onNodeWithTag("exam_topics_row").assertIsDisplayed()
+        composeRule.onNodeWithTag("exam_topics_row").performScrollTo().assertIsDisplayed()
 
         // All 6 exam types available in picker
         composeRule.onNodeWithTag("exam_type_row").performClick()

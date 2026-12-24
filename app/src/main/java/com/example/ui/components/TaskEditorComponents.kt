@@ -1,10 +1,6 @@
 package com.example.ui.components
 
 import android.text.format.DateFormat
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,12 +12,10 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,13 +25,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
@@ -69,7 +61,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -163,6 +154,7 @@ fun TaskEditorHeader(
     saveTestTag: String,
     saveContentDescription: String = "Save task",
     palette: TaskEditorPalette,
+    closeTestTag: String = "task_editor_close_button",
     onDeleteRequest: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -184,7 +176,7 @@ fun TaskEditorHeader(
             iconTint = palette.primaryText,
             size = 48.dp,
             iconSize = 22.dp,
-            modifier = Modifier.testTag("task_editor_close_button"),
+            modifier = Modifier.testTag(closeTestTag),
         )
 
         Column(
@@ -451,7 +443,7 @@ fun TaskEditorTitleNotesCard(
 @Composable
 fun TaskEditorPropertyRow(
     icon: ImageVector,
-    iconTint: Color,
+    iconTint: Color? = null,
     label: String,
     value: String,
     onClick: () -> Unit,
@@ -464,84 +456,21 @@ fun TaskEditorPropertyRow(
     testTag: String? = null,
     modifier: Modifier = Modifier,
 ) {
-    val badgeBackground = iconTint.copy(alpha = if (palette.isDark) 0.22f else 0.14f)
-    val resolvedValueColor = valueColor ?: if (emphasizeValue) palette.primaryText else palette.secondaryValueText
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .clickable(onClick = onClick)
-            .let { if (testTag != null) it.testTag(testTag) else it }
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(28.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(badgeBackground),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(17.dp),
-            )
-        }
-
-        Spacer(modifier = Modifier.width(12.dp))
-
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge.copy(
-                fontSize = 16.sp,
-                fontWeight = if (labelColor != null) FontWeight.Medium else FontWeight.Normal,
-            ),
-            color = labelColor ?: palette.primaryText,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-
-        Spacer(modifier = Modifier.width(8.dp))
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.widthIn(max = 176.dp),
-        ) {
-            if (trailingDotColor != null) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(trailingDotColor),
-                )
-            }
-            if (value.isNotEmpty()) {
-                Text(
-                    text = value,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = 14.sp,
-                        fontWeight = if (emphasizeValue) FontWeight.Medium else FontWeight.Normal,
-                    ),
-                    color = resolvedValueColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (showChevron) {
-                Icon(
-                    imageVector = Icons.Rounded.ChevronRight,
-                    contentDescription = null,
-                    tint = palette.placeholderText,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        }
-    }
+    ScholarFormSelectionRow(
+        icon = icon,
+        label = label,
+        value = value,
+        onClick = onClick,
+        palette = palette,
+        iconTint = iconTint,
+        valueColor = valueColor,
+        emphasizeValue = emphasizeValue,
+        showChevron = showChevron,
+        trailingDotColor = trailingDotColor,
+        labelColor = labelColor,
+        testTag = testTag,
+        modifier = modifier,
+    )
 }
 
 @Composable
@@ -555,10 +484,6 @@ fun TaskEditorAdvancedSection(
     palette: TaskEditorPalette,
     modifier: Modifier = Modifier,
 ) {
-    val rotation by animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
-        label = "advanced_chevron_rotation",
-    )
     val accent = MaterialTheme.colorScheme.primary
     val activeSummary = remember(isImportant, isUrgent) {
         when {
@@ -570,81 +495,38 @@ fun TaskEditorAdvancedSection(
     }
 
     TaskEditorCard(palette = palette, modifier = modifier) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 52.dp)
-                .clickable(onClick = onToggleExpanded)
-                .testTag("task_editor_advanced_toggle")
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        ScholarFormExpandableRow(
+            icon = Icons.Outlined.Settings,
+            label = "Advanced Options",
+            expanded = expanded,
+            onToggle = onToggleExpanded,
+            palette = palette,
+            summary = activeSummary,
+            summaryColor = if (isImportant || isUrgent) accent else palette.secondaryValueText,
+            testTag = "task_editor_advanced_toggle",
+            expandContentDescription = "Expand advanced options",
+            collapseContentDescription = "Collapse advanced options",
         ) {
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(palette.secondaryValueText.copy(alpha = if (palette.isDark) 0.22f else 0.14f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Tune,
-                    contentDescription = null,
-                    tint = palette.secondaryValueText,
-                    modifier = Modifier.size(17.dp),
-                )
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            Text(
-                text = "Advanced Options",
-                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp),
-                color = palette.primaryText,
-                modifier = Modifier.weight(1f),
+            TaskEditorRowDivider(palette = palette, startIndent = 16.dp)
+            TaskEditorSwitchRow(
+                title = "Important",
+                subtitle = "High academic or long-term impact",
+                checked = isImportant,
+                onCheckedChange = onImportantChange,
+                contentDescription = "Toggle Important",
+                palette = palette,
+                testTag = "task_editor_important_switch",
             )
-            Text(
-                text = activeSummary,
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
-                color = if (isImportant || isUrgent) accent else palette.secondaryValueText,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            TaskEditorRowDivider(palette = palette, startIndent = 16.dp)
+            TaskEditorSwitchRow(
+                title = "Urgent",
+                subtitle = "Needs immediate attention",
+                checked = isUrgent,
+                onCheckedChange = onUrgentChange,
+                contentDescription = "Toggle Urgent",
+                palette = palette,
+                testTag = "task_editor_urgent_switch",
             )
-            Spacer(modifier = Modifier.width(4.dp))
-            Icon(
-                imageVector = Icons.Rounded.ExpandMore,
-                contentDescription = if (expanded) "Collapse advanced options" else "Expand advanced options",
-                tint = palette.placeholderText,
-                modifier = Modifier
-                    .size(20.dp)
-                    .rotate(rotation),
-            )
-        }
-
-        AnimatedVisibility(
-            visible = expanded,
-            enter = expandVertically(),
-            exit = shrinkVertically(),
-        ) {
-            Column {
-                TaskEditorRowDivider(palette = palette, startIndent = 16.dp)
-                TaskEditorSwitchRow(
-                    title = "Important",
-                    subtitle = "High academic or long-term impact",
-                    checked = isImportant,
-                    onCheckedChange = onImportantChange,
-                    contentDescription = "Toggle Important",
-                    palette = palette,
-                    testTag = "task_editor_important_switch",
-                )
-                TaskEditorRowDivider(palette = palette, startIndent = 16.dp)
-                TaskEditorSwitchRow(
-                    title = "Urgent",
-                    subtitle = "Needs immediate attention",
-                    checked = isUrgent,
-                    onCheckedChange = onUrgentChange,
-                    contentDescription = "Toggle Urgent",
-                    palette = palette,
-                    testTag = "task_editor_urgent_switch",
-                )
-            }
         }
     }
 }
@@ -867,6 +749,7 @@ data class TaskEditorOption<T>(
     val dotColor: Color? = null,
     val icon: ImageVector? = null,
     val iconTint: Color? = null,
+    val testTag: String? = null,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -934,6 +817,7 @@ fun <T> TaskEditorSelectionSheet(
                                 onSelect(option.value)
                                 onDismiss()
                             }
+                            .let { if (option.testTag != null) it.testTag(option.testTag) else it }
                             .padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -1000,6 +884,7 @@ fun TaskEditorDatePickerDialog(
     onSelectDate: (Long?) -> Unit,
     onDismiss: () -> Unit,
     palette: TaskEditorPalette,
+    allowClear: Boolean = true,
 ) {
     val todayEpoch = remember { LocalDate.now().toEpochDay() }
     val pickerState = rememberDatePickerState(
@@ -1028,7 +913,7 @@ fun TaskEditorDatePickerDialog(
         },
         dismissButton = {
             Row {
-                if (initialEpochDay != null) {
+                if (allowClear && initialEpochDay != null) {
                     TextButton(
                         onClick = {
                             onSelectDate(null)
@@ -1058,6 +943,7 @@ fun TaskEditorTimePickerDialog(
     onSelectMinute: (Int?) -> Unit,
     onDismiss: () -> Unit,
     palette: TaskEditorPalette,
+    allowClear: Boolean = true,
 ) {
     val context = LocalContext.current
     val is24Hour = remember(context) { DateFormat.is24HourFormat(context) }
@@ -1108,7 +994,7 @@ fun TaskEditorTimePickerDialog(
         },
         dismissButton = {
             Row {
-                if (initialMinuteOfDay != null) {
+                if (allowClear && initialMinuteOfDay != null) {
                     TextButton(
                         onClick = {
                             onSelectMinute(null)

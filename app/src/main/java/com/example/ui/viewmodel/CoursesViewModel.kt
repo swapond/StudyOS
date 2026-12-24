@@ -325,6 +325,14 @@ class CoursesViewModel @Inject constructor(
                 attendanceMinimumPercent = minPct,
                 attendanceTargetPercent = targetPct,
             )
+            val previousSlotIds = existing?.id?.takeIf { it > 0L }?.let { courseId ->
+                repository.observeCourseSlots(courseId).first().map { it.id }.toSet()
+            }.orEmpty()
+            val keptSlotIds = slots.mapNotNull { it.id.takeIf { id -> id > 0L } }.toSet()
+            val removedSlotIds = previousSlotIds - keptSlotIds
+            if (removedSlotIds.isNotEmpty()) {
+                reminderScheduler.cancelRemovedSlotReminders(removedSlotIds)
+            }
             repository.saveCourseWithSlots(entity, slots)
             reminderScheduler.rescheduleAll()
         }
@@ -332,6 +340,7 @@ class CoursesViewModel @Inject constructor(
 
     fun deleteCourse(courseId: Long) {
         viewModelScope.launch {
+            reminderScheduler.cancelCourseReminders(courseId)
             repository.deleteCourse(courseId)
             reminderScheduler.rescheduleAll()
         }

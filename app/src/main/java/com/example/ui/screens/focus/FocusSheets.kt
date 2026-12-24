@@ -75,7 +75,7 @@ import com.example.ui.components.ScholarConfirmDialog
 import com.example.ui.components.TaskEditorCard
 import com.example.ui.components.TaskEditorOption
 import com.example.ui.components.TaskEditorPalette
-import com.example.ui.components.TaskEditorPropertyRow
+import com.example.ui.components.ScholarFormSelectionRow
 import com.example.ui.components.TaskEditorRowDivider
 import com.example.ui.components.TaskEditorSectionLabel
 import com.example.ui.components.TaskEditorSelectionSheet
@@ -957,21 +957,20 @@ fun FocusSessionDetailSheet(
             )
 
             TaskEditorCard(palette = palette) {
-                TaskEditorPropertyRow(
+                ScholarFormSelectionRow(
                     icon = Icons.Outlined.Timer,
-                    iconTint = accent,
                     label = "Session Type",
                     value = selectedMode.label,
+                    emphasizeValue = true,
                     onClick = { showModePicker = true },
                     palette = palette,
                 )
                 TaskEditorRowDivider(palette = palette)
-                TaskEditorPropertyRow(
+                ScholarFormSelectionRow(
                     icon = Icons.Outlined.School,
-                    iconTint = selectedCourse?.let { CourseColor.fromKey(it.colorKey).resolve(palette.isDark) }
-                        ?: palette.secondaryValueText,
                     label = "Course",
                     value = selectedCourse?.code ?: "No Course",
+                    emphasizeValue = selectedCourse != null,
                     trailingDotColor = selectedCourse?.let { CourseColor.fromKey(it.colorKey).resolve(palette.isDark) },
                     onClick = { showCoursePicker = true },
                     palette = palette,

@@ -119,9 +119,6 @@ class SettingsViewModel @Inject constructor(
     fun loadSampleSemester() = viewModelScope.launch {
         repository.loadSampleSemester()
         reminderScheduler.rescheduleAll()
-        if (result.isSuccess) {
-            reminderScheduler.rescheduleAll()
-        }
         ScholarWidgetUpdater.requestUpdate(appContext)
         statusMessage.value = "Loaded realistic sample semester."
     }
@@ -157,6 +154,9 @@ class SettingsViewModel @Inject constructor(
                 } ?: error("Unable to read backup file")
                 repository.importBackupJson(raw).getOrThrow()
             }
+        }
+        if (result.isSuccess) {
+            reminderScheduler.rescheduleAll()
         }
         ScholarWidgetUpdater.requestUpdate(appContext)
         statusMessage.value = if (result.isSuccess) {

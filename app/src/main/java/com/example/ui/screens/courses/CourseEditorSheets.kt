@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -58,7 +57,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -66,7 +64,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -86,11 +83,13 @@ import com.example.domain.formatMinuteOfDay
 import com.example.domain.formatTimeRange
 import com.example.ui.components.AttendancePercentCustomSheet
 import com.example.ui.components.ScholarConfirmDialog
+import com.example.ui.components.ScholarFormLabeledInputRow
+import com.example.ui.components.ScholarFormSelectionRow
+import com.example.ui.components.ScholarFormTitleField
 import com.example.ui.components.TaskEditorCard
 import com.example.ui.components.TaskEditorHeader
 import com.example.ui.components.TaskEditorOption
 import com.example.ui.components.TaskEditorPalette
-import com.example.ui.components.TaskEditorPropertyRow
 import com.example.ui.components.TaskEditorRowDivider
 import com.example.ui.components.TaskEditorSectionLabel
 import com.example.ui.components.TaskEditorSelectionSheet
@@ -251,44 +250,22 @@ fun AddOrEditCourseSheet(
                     TaskEditorSectionLabel(text = "Course Information", palette = palette)
                     TaskEditorCard(palette = palette) {
                         // Prominent Course Title input
-                        val titleStyle = TextStyle(
-                            fontSize = 20.sp,
-                            lineHeight = 26.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = palette.primaryText,
+                        ScholarFormTitleField(
+                            value = name,
+                            onValueChange = { name = it },
+                            placeholder = "Course title",
+                            palette = palette,
+                            testTag = "course_name_input",
+                            keyboardOptions = KeyboardOptions(
+                                capitalization = KeyboardCapitalization.Words,
+                            ),
+                            maxLines = 2,
                         )
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 54.dp)
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            contentAlignment = Alignment.CenterStart,
-                        ) {
-                            if (name.isEmpty()) {
-                                Text(
-                                    text = "Course title",
-                                    style = titleStyle.copy(color = palette.placeholderText),
-                                )
-                            }
-                            BasicTextField(
-                                value = name,
-                                onValueChange = { name = it },
-                                textStyle = titleStyle,
-                                cursorBrush = SolidColor(accent),
-                                keyboardOptions = KeyboardOptions(
-                                    capitalization = KeyboardCapitalization.Words,
-                                ),
-                                maxLines = 2,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("course_name_input"),
-                            )
-                        }
 
                         TaskEditorRowDivider(palette = palette, startIndent = 16.dp)
 
                         // Course Code row
-                        LabeledGroupedTextFieldRow(
+                        ScholarFormLabeledInputRow(
                             label = "Code",
                             value = code,
                             onValueChange = { code = it },
@@ -303,7 +280,7 @@ fun AddOrEditCourseSheet(
                         TaskEditorRowDivider(palette = palette, startIndent = 16.dp)
 
                         // Credits row
-                        LabeledGroupedTextFieldRow(
+                        ScholarFormLabeledInputRow(
                             label = "Credits",
                             value = creditsText,
                             onValueChange = { input ->
@@ -419,9 +396,8 @@ fun AddOrEditCourseSheet(
                         palette = palette,
                     )
                     TaskEditorCard(palette = palette) {
-                        TaskEditorPropertyRow(
+                        ScholarFormSelectionRow(
                             icon = Icons.Outlined.Shield,
-                            iconTint = semantic.critical,
                             label = "Minimum requirement",
                             value = "$minimumPercent%",
                             emphasizeValue = true,
@@ -430,9 +406,8 @@ fun AddOrEditCourseSheet(
                             testTag = "course_min_attendance_row",
                         )
                         TaskEditorRowDivider(palette = palette)
-                        TaskEditorPropertyRow(
+                        ScholarFormSelectionRow(
                             icon = Icons.Outlined.CheckCircle,
-                            iconTint = semantic.success,
                             label = "Safety target",
                             value = "$targetPercent%",
                             emphasizeValue = true,
@@ -706,59 +681,6 @@ fun AddOrEditCourseSheet(
     }
 }
 
-@Composable
-private fun LabeledGroupedTextFieldRow(
-    label: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-    placeholder: String,
-    keyboardOptions: KeyboardOptions,
-    palette: TaskEditorPalette,
-    testTag: String,
-) {
-    val accent = MaterialTheme.colorScheme.primary
-    val textStyle = TextStyle(
-        fontSize = 16.sp,
-        fontWeight = FontWeight.Normal,
-        color = palette.primaryText,
-    )
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp),
-            color = palette.primaryText,
-            modifier = Modifier.width(86.dp),
-        )
-        Box(modifier = Modifier.weight(1f)) {
-            if (value.isEmpty()) {
-                Text(
-                    text = placeholder,
-                    style = textStyle.copy(color = palette.placeholderText),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
-                textStyle = textStyle,
-                singleLine = true,
-                cursorBrush = SolidColor(accent),
-                keyboardOptions = keyboardOptions,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag(testTag),
-            )
-        }
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ClassSlotEditorSheet(
@@ -901,9 +823,8 @@ fun ClassSlotEditorSheet(
                 Column {
                     TaskEditorSectionLabel(text = "Time & Type", palette = palette)
                     TaskEditorCard(palette = palette) {
-                        TaskEditorPropertyRow(
+                        ScholarFormSelectionRow(
                             icon = Icons.Outlined.Schedule,
-                            iconTint = accent,
                             label = "Start time",
                             value = formatMinuteOfDay(startMinute),
                             emphasizeValue = true,
@@ -912,9 +833,8 @@ fun ClassSlotEditorSheet(
                             testTag = "slot_start_time_row",
                         )
                         TaskEditorRowDivider(palette = palette)
-                        TaskEditorPropertyRow(
+                        ScholarFormSelectionRow(
                             icon = Icons.Outlined.Schedule,
-                            iconTint = accent,
                             label = "End time",
                             value = formatMinuteOfDay(endMinute),
                             emphasizeValue = true,
@@ -924,9 +844,8 @@ fun ClassSlotEditorSheet(
                             testTag = "slot_end_time_row",
                         )
                         TaskEditorRowDivider(palette = palette)
-                        TaskEditorPropertyRow(
+                        ScholarFormSelectionRow(
                             icon = Icons.Outlined.CalendarToday,
-                            iconTint = courseColor,
                             label = "Class type",
                             value = sessionType.label,
                             emphasizeValue = true,
@@ -1034,6 +953,7 @@ fun ClassSlotEditorSheet(
             },
             onDismiss = { showStartPicker = false },
             palette = palette,
+            allowClear = false,
         )
     }
 
@@ -1045,6 +965,7 @@ fun ClassSlotEditorSheet(
             },
             onDismiss = { showEndPicker = false },
             palette = palette,
+            allowClear = false,
         )
     }
 

@@ -24,7 +24,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -343,8 +342,9 @@ fun <T> SettingsSelectionSheet(
 }
 
 /**
- * Custom duration input dialog for Focus, Break, and Deep Work durations.
+ * Custom duration input sheet for Focus, Break, and Deep Work durations.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FocusDurationDialog(
     title: String,
@@ -355,59 +355,71 @@ fun FocusDurationDialog(
     onDismiss: () -> Unit,
 ) {
     val semantic = LocalScholarColors.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var text by remember(initialMinutes) { mutableStateOf(initialMinutes.toString()) }
     val parsed = text.toIntOrNull()
     val isValid = parsed != null && parsed in minMinutes..maxMinutes
 
-    AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        shape = ScholarShapeTokens.SheetTop,
         containerColor = MaterialTheme.colorScheme.surface,
-        title = {
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Text(
                 text = title,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
                 color = MaterialTheme.colorScheme.onSurface,
             )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { input -> text = input.filter(Char::isDigit).take(3) },
-                    singleLine = true,
-                    label = { Text("Minutes ($minMinutes–$maxMinutes)") },
-                    isError = text.isNotEmpty() && !isValid,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("focus_duration_input"),
+            OutlinedTextField(
+                value = text,
+                onValueChange = { input -> text = input.filter(Char::isDigit).take(3) },
+                singleLine = true,
+                label = { Text("Minutes ($minMinutes–$maxMinutes)") },
+                isError = text.isNotEmpty() && !isValid,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("focus_duration_input"),
+            )
+            if (text.isNotEmpty() && !isValid) {
+                Text(
+                    text = "Enter a duration between $minMinutes and $maxMinutes minutes.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = semantic.critical,
                 )
-                if (text.isNotEmpty() && !isValid) {
-                    Text(
-                        text = "Enter a duration between $minMinutes and $maxMinutes minutes.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = semantic.critical,
-                    )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(onClick = onDismiss) {
+                    Text("Cancel")
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                TextButton(
+                    onClick = {
+                        if (isValid) {
+                            onConfirm(parsed)
+                            onDismiss()
+                        }
+                    },
+                    enabled = isValid,
+                    modifier = Modifier.testTag("focus_duration_save_button"),
+                ) {
+                    Text("Save", fontWeight = FontWeight.SemiBold)
                 }
             }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    if (isValid && parsed != null) {
-                        onConfirm(parsed)
-                        onDismiss()
-                    }
-                },
-                enabled = isValid,
-                modifier = Modifier.testTag("focus_duration_save_button"),
-            ) {
-                Text("Save", fontWeight = FontWeight.SemiBold)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        },
-    )
+        }
+    }
 }

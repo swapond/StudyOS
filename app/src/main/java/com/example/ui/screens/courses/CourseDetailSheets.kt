@@ -75,7 +75,7 @@ import com.example.domain.formatTimeRange
 import com.example.ui.components.TaskEditorCard
 import com.example.ui.components.TaskEditorDatePickerDialog
 import com.example.ui.components.TaskEditorPalette
-import com.example.ui.components.TaskEditorPropertyRow
+import com.example.ui.components.ScholarFormSelectionRow
 import com.example.ui.components.TaskEditorRowDivider
 import com.example.ui.components.TaskEditorSectionLabel
 import com.example.ui.components.rememberTaskEditorPalette
@@ -280,11 +280,11 @@ fun RecordAttendanceSheet(
             Spacer(modifier = Modifier.height(12.dp))
 
             TaskEditorCard(palette = palette) {
-                TaskEditorPropertyRow(
+                ScholarFormSelectionRow(
                     icon = Icons.Outlined.CalendarToday,
-                    iconTint = MaterialTheme.colorScheme.primary,
                     label = "Date",
                     value = formatEpochDayFull(selectedDate),
+                    emphasizeValue = true,
                     onClick = { showDatePicker = true },
                     palette = palette,
                     testTag = "attendance_date_row",
@@ -640,11 +640,11 @@ fun TopicEditorSheet(
 
             Spacer(modifier = Modifier.height(12.dp))
             TaskEditorCard(palette = palette) {
-                TaskEditorPropertyRow(
+                ScholarFormSelectionRow(
                     icon = Icons.Outlined.Schedule,
-                    iconTint = MaterialTheme.colorScheme.primary,
                     label = "Next revision date",
                     value = nextRevisionDay?.let { formatEpochDayFull(it) } ?: "None",
+                    emphasizeValue = nextRevisionDay != null,
                     onClick = { showRevisionPicker = true },
                     palette = palette,
                 )

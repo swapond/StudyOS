@@ -267,7 +267,7 @@ class FocusViewModel @Inject constructor(
         val remainingMs = meta.targetEndEpochMillis - System.currentTimeMillis()
         if (remainingMs <= 0L) {
             tickerJob?.cancel()
-        reminderScheduler.cancelAllFocusAlarms()
+            reminderScheduler.cancelAllFocusAlarms()
             onTimerFinished()
         } else {
             val remainingSec = ceil(remainingMs / 1000.0).toInt().coerceIn(1, meta.totalSeconds)

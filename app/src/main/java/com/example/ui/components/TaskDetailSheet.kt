@@ -10,15 +10,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CalendarToday
-import androidx.compose.material.icons.rounded.CheckCircleOutline
-import androidx.compose.material.icons.rounded.Class
-import androidx.compose.material.icons.rounded.Flag
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.NotificationsNone
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.NotificationsNone
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -217,8 +217,8 @@ fun TaskDetailSheet(
 
                 // Prominent Start Focus Session action row
                 TaskEditorCard(palette = palette) {
-                    TaskEditorPropertyRow(
-                        icon = Icons.Rounded.PlayArrow,
+                    ScholarFormSelectionRow(
+                        icon = Icons.Outlined.PlayArrow,
                         iconTint = accent,
                         label = "Start focus session",
                         labelColor = accent,
@@ -234,9 +234,8 @@ fun TaskDetailSheet(
                 // Scheduling group: Date, Time, Reminder, Repeat
                 TaskEditorSectionLabel(text = "Schedule", palette = palette)
                 TaskEditorCard(palette = palette) {
-                    TaskEditorPropertyRow(
-                        icon = Icons.Rounded.CalendarToday,
-                        iconTint = semantic.critical,
+                    ScholarFormSelectionRow(
+                        icon = Icons.Outlined.CalendarToday,
                         label = "Date",
                         value = dateDisplay,
                         emphasizeValue = dueDate != null,
@@ -246,9 +245,8 @@ fun TaskDetailSheet(
                         testTag = "task_detail_date_row",
                     )
                     TaskEditorRowDivider(palette = palette)
-                    TaskEditorPropertyRow(
-                        icon = Icons.Rounded.Schedule,
-                        iconTint = accent,
+                    ScholarFormSelectionRow(
+                        icon = Icons.Outlined.Schedule,
                         label = "Time",
                         value = dueMinute?.let { formatMinuteOfDay(it) } ?: "All Day",
                         emphasizeValue = dueMinute != null,
@@ -258,9 +256,8 @@ fun TaskDetailSheet(
                         testTag = "task_detail_time_row",
                     )
                     TaskEditorRowDivider(palette = palette)
-                    TaskEditorPropertyRow(
-                        icon = Icons.Rounded.NotificationsNone,
-                        iconTint = semantic.warning,
+                    ScholarFormSelectionRow(
+                        icon = Icons.Outlined.NotificationsNone,
                         label = "Reminder",
                         value = formatReminderLabel(reminderMin),
                         emphasizeValue = reminderMin != null,
@@ -270,9 +267,8 @@ fun TaskDetailSheet(
                         testTag = "task_detail_reminder_row",
                     )
                     TaskEditorRowDivider(palette = palette)
-                    TaskEditorPropertyRow(
-                        icon = Icons.Rounded.Repeat,
-                        iconTint = semantic.success,
+                    ScholarFormSelectionRow(
+                        icon = Icons.Outlined.Repeat,
                         label = "Repeat",
                         value = recurrence.label,
                         emphasizeValue = recurrence != RecurrenceRule.NONE,
@@ -288,9 +284,8 @@ fun TaskDetailSheet(
                 // Details group: Status, Priority, Course, Category
                 TaskEditorSectionLabel(text = "Details", palette = palette)
                 TaskEditorCard(palette = palette) {
-                    TaskEditorPropertyRow(
-                        icon = Icons.Rounded.CheckCircleOutline,
-                        iconTint = if (status == TaskStatus.TODO) accent else statusColor,
+                    ScholarFormSelectionRow(
+                        icon = Icons.Outlined.CheckCircle,
                         label = "Status",
                         value = status.label,
                         emphasizeValue = status != TaskStatus.TODO,
@@ -300,9 +295,8 @@ fun TaskDetailSheet(
                         testTag = "task_detail_status_row",
                     )
                     TaskEditorRowDivider(palette = palette)
-                    TaskEditorPropertyRow(
-                        icon = Icons.Rounded.Flag,
-                        iconTint = if (priority == TaskPriority.NONE) palette.secondaryValueText else priorityColor,
+                    ScholarFormSelectionRow(
+                        icon = Icons.Outlined.Flag,
                         label = "Priority",
                         value = priority.label,
                         emphasizeValue = priority != TaskPriority.NONE,
@@ -313,9 +307,8 @@ fun TaskDetailSheet(
                     )
                     if (courses.isNotEmpty()) {
                         TaskEditorRowDivider(palette = palette)
-                        TaskEditorPropertyRow(
-                            icon = Icons.Rounded.Class,
-                            iconTint = courseDotColor ?: accent,
+                        ScholarFormSelectionRow(
+                            icon = Icons.Outlined.School,
                             label = "Course",
                             value = selectedCourse?.code ?: "None",
                             emphasizeValue = selectedCourse != null,
@@ -327,9 +320,8 @@ fun TaskDetailSheet(
                         )
                     }
                     TaskEditorRowDivider(palette = palette)
-                    TaskEditorPropertyRow(
-                        icon = Icons.Rounded.FolderOpen,
-                        iconTint = accent,
+                    ScholarFormSelectionRow(
+                        icon = Icons.Outlined.FolderOpen,
                         label = "Category",
                         value = taskType.label,
                         emphasizeValue = taskType != TaskType.GENERAL,

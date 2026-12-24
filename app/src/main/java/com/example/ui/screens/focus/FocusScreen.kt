@@ -82,7 +82,7 @@ import com.example.domain.formatTimerCountdown
 import com.example.ui.components.ScholarConfirmDialog
 import com.example.ui.components.StatusPill
 import com.example.ui.components.TaskEditorCard
-import com.example.ui.components.TaskEditorPropertyRow
+import com.example.ui.components.ScholarFormSelectionRow
 import com.example.ui.components.TaskEditorRowDivider
 import com.example.ui.components.rememberTaskEditorPalette
 import com.example.ui.theme.CourseColor
@@ -362,11 +362,8 @@ fun FocusScreen(
                             modifier = Modifier.padding(horizontal = 2.dp),
                         )
                         TaskEditorCard(palette = palette) {
-                            TaskEditorPropertyRow(
+                            ScholarFormSelectionRow(
                                 icon = Icons.Outlined.School,
-                                iconTint = activeCourse?.let {
-                                    CourseColor.fromKey(it.colorKey).resolve(palette.isDark)
-                                } ?: accent,
                                 label = "Course",
                                 value = activeCourse?.code ?: "No Course",
                                 emphasizeValue = activeCourse != null,
@@ -378,9 +375,8 @@ fun FocusScreen(
                                 testTag = "focus_course_selector_row",
                             )
                             TaskEditorRowDivider(palette = palette)
-                            TaskEditorPropertyRow(
+                            ScholarFormSelectionRow(
                                 icon = Icons.Outlined.TaskAlt,
-                                iconTint = if (activeTask != null) accent else palette.secondaryValueText,
                                 label = "Task",
                                 value = activeTask?.title ?: "Free Study",
                                 emphasizeValue = activeTask != null,

@@ -171,4 +171,54 @@ class NotificationSystemTest {
 
         assertNull(NotificationTarget.fromIntent(Intent()))
     }
+
+    @Test
+    fun `notification helper creates all channels and delivers monochromatic notification with deep link when granted`() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        val shadowApp = org.robolectric.Shadows.shadowOf(context)
+        shadowApp.grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+
+        val posted = com.example.notifications.ScholarNotificationHelper.showNotification(
+            context = context,
+            channelId = com.example.notifications.ScholarNotificationHelper.CHANNEL_REMINDERS,
+            notificationId = NotificationPolicy.examRequestCode(5L, 0),
+            title = "Algorithms Midterm",
+            body = "Midterm in 1 day · 10:00 AM",
+            target = NotificationTarget.Exam(5L),
+        )
+        assertTrue(posted)
+
+        val nm = context.getSystemService(android.app.NotificationManager::class.java)
+        val shadowNm = org.robolectric.Shadows.shadowOf(nm)
+        assertEquals(6, nm.notificationChannels.size)
+        assertEquals(1, shadowNm.allNotifications.size)
+
+        val postedNotification = shadowNm.getNotification(NotificationPolicy.examRequestCode(5L, 0))
+        assertEquals(R.drawable.ic_stat_scholar, postedNotification.smallIcon.resId)
+        assertEquals("Algorithms Midterm", postedNotification.extras.getString(android.app.Notification.EXTRA_TITLE))
+        assertEquals("Midterm in 1 day · 10:00 AM", postedNotification.extras.getString(android.app.Notification.EXTRA_TEXT))
+
+        val savedIntent = org.robolectric.Shadows.shadowOf(postedNotification.contentIntent).savedIntent
+        assertEquals(NotificationTarget.Exam(5L), NotificationTarget.fromIntent(savedIntent))
+    }
+
+    @Test
+    fun `notification helper fails gracefully without posting when permission is denied`() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        val shadowApp = org.robolectric.Shadows.shadowOf(context)
+        shadowApp.denyPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+
+        val posted = com.example.notifications.ScholarNotificationHelper.showNotification(
+            context = context,
+            channelId = com.example.notifications.ScholarNotificationHelper.CHANNEL_REMINDERS,
+            notificationId = 12345,
+            title = "Blocked",
+            body = "Should not post",
+        )
+        assertFalse(posted)
+
+        val nm = context.getSystemService(android.app.NotificationManager::class.java)
+        val shadowNm = org.robolectric.Shadows.shadowOf(nm)
+        assertTrue(shadowNm.allNotifications.isEmpty())
+    }
 }

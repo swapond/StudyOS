@@ -41,6 +41,9 @@ interface ScholarDao {
     @Query("SELECT * FROM courses WHERE id = :courseId LIMIT 1")
     fun observeCourseById(courseId: Long): Flow<CourseEntity?>
 
+    @Query("SELECT * FROM courses WHERE id = :courseId LIMIT 1")
+    suspend fun getCourseById(courseId: Long): CourseEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertCourse(course: CourseEntity): Long
 
@@ -60,6 +63,9 @@ interface ScholarDao {
     @Query("SELECT * FROM class_slots WHERE courseId = :courseId ORDER BY dayOfWeek ASC, startMinuteOfDay ASC")
     suspend fun getSlotsForCourseSnapshot(courseId: Long): List<ClassSlotEntity>
 
+    @Query("SELECT * FROM class_slots WHERE id = :slotId LIMIT 1")
+    suspend fun getClassSlotById(slotId: Long): ClassSlotEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertClassSlot(slot: ClassSlotEntity): Long
 
@@ -78,6 +84,9 @@ interface ScholarDao {
 
     @Query("SELECT * FROM attendance_records WHERE courseId = :courseId ORDER BY dateEpochDay DESC, updatedAtMillis DESC")
     fun observeAttendanceForCourse(courseId: Long): Flow<List<AttendanceRecordEntity>>
+
+    @Query("SELECT * FROM attendance_records WHERE courseId = :courseId ORDER BY dateEpochDay DESC, updatedAtMillis DESC")
+    suspend fun getAttendanceForCourseSnapshot(courseId: Long): List<AttendanceRecordEntity>
 
     @Query(
         """
@@ -185,6 +194,12 @@ interface ScholarDao {
     @Query("SELECT * FROM exams WHERE courseId = :courseId ORDER BY dateEpochDay ASC, startMinuteOfDay ASC")
     fun observeExamsForCourse(courseId: Long): Flow<List<ExamEntity>>
 
+    @Query("SELECT * FROM exams WHERE courseId = :courseId")
+    suspend fun getExamsForCourseSnapshot(courseId: Long): List<ExamEntity>
+
+    @Query("SELECT * FROM exams WHERE id = :examId LIMIT 1")
+    suspend fun getExamById(examId: Long): ExamEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertExam(exam: ExamEntity): Long
 
@@ -216,6 +231,9 @@ interface ScholarDao {
 
     @Query("SELECT * FROM focus_sessions WHERE courseId = :courseId ORDER BY completedAtMillis DESC")
     fun observeFocusSessionsForCourse(courseId: Long): Flow<List<FocusSessionEntity>>
+
+    @Query("SELECT * FROM focus_sessions WHERE startedAtMillis = :startedAtMillis LIMIT 1")
+    suspend fun findFocusSessionByStart(startedAtMillis: Long): FocusSessionEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertFocusSession(session: FocusSessionEntity): Long

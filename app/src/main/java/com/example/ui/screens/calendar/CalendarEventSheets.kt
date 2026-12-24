@@ -53,7 +53,7 @@ import com.example.domain.formatEpochDayFull
 import com.example.domain.formatMinuteOfDay
 import com.example.domain.formatTimeRange
 import com.example.ui.components.TaskEditorCard
-import com.example.ui.components.TaskEditorPropertyRow
+import com.example.ui.components.ScholarFormSelectionRow
 import com.example.ui.components.TaskEditorRowDivider
 import com.example.ui.components.TaskEditorTimePickerDialog
 import com.example.ui.components.rememberTaskEditorPalette
@@ -202,9 +202,8 @@ fun ClassOccurrenceSheet(
 
             Spacer(modifier = Modifier.height(14.dp))
             TaskEditorCard(palette = palette) {
-                TaskEditorPropertyRow(
+                ScholarFormSelectionRow(
                     icon = Icons.Outlined.Schedule,
-                    iconTint = MaterialTheme.colorScheme.primary,
                     label = "Reschedule class time",
                     value = formatMinuteOfDay(slot.startMinuteOfDay),
                     onClick = { showTimePicker = true },
@@ -212,9 +211,8 @@ fun ClassOccurrenceSheet(
                     testTag = "calendar_class_reschedule_row",
                 )
                 TaskEditorRowDivider(palette = palette)
-                TaskEditorPropertyRow(
+                ScholarFormSelectionRow(
                     icon = Icons.Rounded.OpenInNew,
-                    iconTint = courseColor,
                     label = "Open course",
                     value = course.code,
                     onClick = {
@@ -367,9 +365,8 @@ fun ExamOccurrenceSheet(
             if (course != null && onOpenCourse != null) {
                 Spacer(modifier = Modifier.height(14.dp))
                 TaskEditorCard(palette = palette) {
-                    TaskEditorPropertyRow(
+                    ScholarFormSelectionRow(
                         icon = Icons.Rounded.OpenInNew,
-                        iconTint = accentColor,
                         label = "Open course",
                         value = course.code,
                         onClick = {
@@ -425,9 +422,8 @@ fun ScheduleTaskQuickSheet(
             Spacer(modifier = Modifier.height(16.dp))
 
             TaskEditorCard(palette = palette) {
-                TaskEditorPropertyRow(
+                ScholarFormSelectionRow(
                     icon = Icons.Outlined.Schedule,
-                    iconTint = accent,
                     label = "Schedule as all-day",
                     value = formatEpochDayFull(targetEpochDay),
                     onClick = {
@@ -437,18 +433,16 @@ fun ScheduleTaskQuickSheet(
                     palette = palette,
                 )
                 TaskEditorRowDivider(palette = palette)
-                TaskEditorPropertyRow(
+                ScholarFormSelectionRow(
                     icon = Icons.Outlined.Schedule,
-                    iconTint = accent,
                     label = "Pick a time slot",
                     value = formatEpochDayFull(targetEpochDay),
                     onClick = { showTimePicker = true },
                     palette = palette,
                 )
                 TaskEditorRowDivider(palette = palette)
-                TaskEditorPropertyRow(
+                ScholarFormSelectionRow(
                     icon = Icons.Rounded.OpenInNew,
-                    iconTint = palette.secondaryValueText,
                     label = "Edit task details",
                     value = "",
                     onClick = {
