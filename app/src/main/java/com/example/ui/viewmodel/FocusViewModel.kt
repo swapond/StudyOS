@@ -374,6 +374,7 @@ class FocusViewModel @Inject constructor(
                 courseId = next.selectedCourseId,
                 taskId = next.selectedTaskId,
                 topicId = next.selectedTopicId,
+                mode = next.mode,
             )
             startTickerLoop()
         }
@@ -441,6 +442,7 @@ class FocusViewModel @Inject constructor(
             courseId = null,
             taskId = null,
             topicId = null,
+            mode = next.mode,
         )
         startTickerLoop()
     }
@@ -535,7 +537,7 @@ class FocusViewModel @Inject constructor(
             val eventKey = "focus_${NotificationPolicy.NOTIF_ID_BREAK_COMPLETE}_$targetEnd"
             viewModelScope.launch {
                 val prefs = prefsRepo.preferencesFlow.first()
-                if (prefs.focusAlertsEnabled && reminderScheduler.shouldDeliverOnce(eventKey)) {
+                if (reminderScheduler.shouldDeliverOnce(eventKey) && prefs.focusAlertsEnabled) {
                     ScholarNotificationHelper.showNotification(
                         context = appContext,
                         channelId = ScholarNotificationHelper.CHANNEL_FOCUS,
@@ -576,8 +578,8 @@ class FocusViewModel @Inject constructor(
         val eventKey = "focus_${NotificationPolicy.NOTIF_ID_FOCUS_COMPLETE}_$targetEnd"
         viewModelScope.launch {
             try {
-                // Skip inserting if the background AlarmManager receiver already persisted this session
-                if (reminderScheduler.wasDelivered(eventKey).not()) {
+                val firstDelivery = reminderScheduler.shouldDeliverOnce(eventKey)
+                if (firstDelivery) {
                     repository.logFocusSession(
                         courseId = meta.selectedCourseId,
                         taskId = meta.selectedTaskId,
@@ -589,7 +591,7 @@ class FocusViewModel @Inject constructor(
                     )
                 }
                 val prefs = prefsRepo.preferencesFlow.first()
-                if (prefs.focusAlertsEnabled && reminderScheduler.shouldDeliverOnce(eventKey)) {
+                if (firstDelivery && prefs.focusAlertsEnabled) {
                     ScholarNotificationHelper.showNotification(
                         context = appContext,
                         channelId = ScholarNotificationHelper.CHANNEL_FOCUS,

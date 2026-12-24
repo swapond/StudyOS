@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -63,12 +64,16 @@ object ScholarNotificationHelper {
         title: String,
         body: String,
         taskIdForDoneAction: Long? = null,
+        target: NotificationTarget? = null,
+        priority: Int? = null,
+        category: String? = null,
     ) {
         if (!hasNotificationPermission(context)) return
         ensureChannels(context)
 
         val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            target?.applyTo(this)
         }
         val openPending = PendingIntent.getActivity(
             context,
@@ -84,6 +89,8 @@ object ScholarNotificationHelper {
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setContentIntent(openPending)
             .setAutoCancel(true)
+        if (priority != null) builder.setPriority(priority)
+        if (category != null) builder.setCategory(category)
 
         if (taskIdForDoneAction != null && taskIdForDoneAction > 0L) {
             val doneIntent = Intent(context, ReminderReceiver::class.java).apply {
@@ -103,5 +110,27 @@ object ScholarNotificationHelper {
         runCatching {
             NotificationManagerCompat.from(context).notify(notificationId, builder.build())
         }
+    }
+
+    fun canScheduleExactAlarms(context: Context): Boolean {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            context.getSystemService(android.app.AlarmManager::class.java)?.canScheduleExactAlarms() == true
+    }
+
+    fun openNotificationSettings(context: Context) {
+        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+    }
+
+    fun openExactAlarmSettings(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+            data = android.net.Uri.parse("package:${context.packageName}")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
     }
 }

@@ -119,9 +119,6 @@ class SettingsViewModel @Inject constructor(
     fun loadSampleSemester() = viewModelScope.launch {
         repository.loadSampleSemester()
         reminderScheduler.rescheduleAll()
-        if (result.isSuccess) {
-            reminderScheduler.rescheduleAll()
-        }
         ScholarWidgetUpdater.requestUpdate(appContext)
         statusMessage.value = "Loaded realistic sample semester."
     }

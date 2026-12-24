@@ -46,17 +46,13 @@ class DailyDigestWorker @AssistedInject constructor(
         }
 
         if (slotsToday > 0 || tasksDueToday > 0 || upcomingExams > 0) {
-            val summary = buildString {
-                append("$slotsToday classes")
-                append(" · $tasksDueToday tasks due")
-                if (upcomingExams > 0) append(" · $upcomingExams exam${if (upcomingExams > 1) "s" else ""} soon")
-            }
             ScholarNotificationHelper.showNotification(
                 context = applicationContext,
                 channelId = ScholarNotificationHelper.CHANNEL_DIGEST,
-                notificationId = 9001,
+                notificationId = NotificationPolicy.NOTIF_ID_DAILY_DIGEST,
                 title = "Today in Scholar OS",
-                body = summary,
+                body = NotificationPolicy.formatDigestBody(slotsToday, tasksDueToday, upcomingExams),
+                target = NotificationTarget.Today,
             )
         }
         return Result.success()
